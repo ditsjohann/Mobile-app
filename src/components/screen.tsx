@@ -4,20 +4,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxWidth, Space } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
+import { Aurora } from './fx/aurora';
+import { useTabBarSpace } from './tab-bar';
 
-export function Screen({ children, scroll = true, ...rest }: { children: ReactNode; scroll?: boolean } & ScrollViewProps) {
+export function Screen({
+  children,
+  aurora,
+  tabs = true,
+  ...rest
+}: { children: ReactNode; aurora?: string[]; tabs?: boolean } & ScrollViewProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const inner = <View style={styles.inner}>{children}</View>;
-  if (!scroll) return <View style={[styles.flex, { backgroundColor: c.background, paddingTop: insets.top }]}>{inner}</View>;
+  const tabSpace = useTabBarSpace();
   return (
-    <ScrollView
-      style={[styles.flex, { backgroundColor: c.background }]}
-      contentContainerStyle={{ paddingTop: insets.top + Space.lg, paddingBottom: Space.xxxl * 2 }}
-      showsVerticalScrollIndicator={false}
-      {...rest}>
-      {inner}
-    </ScrollView>
+    <View style={[styles.flex, { backgroundColor: c.background }]}>
+      {aurora && <Aurora colors={aurora} strength={0.8} />}
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={{ paddingTop: insets.top + Space.lg, paddingBottom: (tabs ? tabSpace : insets.bottom) + Space.xl }}
+        showsVerticalScrollIndicator={false}
+        {...rest}>
+        <View style={styles.inner}>{children}</View>
+      </ScrollView>
+    </View>
   );
 }
 

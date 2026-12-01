@@ -2,11 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Composer } from '@/components/composer';
 import { LiveDot } from '@/components/live-dot';
-import { PostItem } from '@/components/post-item';
+import { Aurora } from '@/components/fx/aurora';
+import { AvatarStack, PostItem } from '@/components/post-item';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { Segmented } from '@/components/segmented';
 import { Stars } from '@/components/stars';
 import { Text } from '@/components/text';
@@ -14,6 +17,7 @@ import { Categories, MaxWidth, Radius, Space } from '@/constants/theme';
 import { useApp } from '@/hooks/use-app';
 import { useColors } from '@/hooks/use-colors';
 import { useCommunity } from '@/hooks/use-community';
+import { useKeyboardVisible } from '@/hooks/use-keyboard';
 import { useToday } from '@/hooks/use-today';
 import type { PostKind } from '@/lib/backend';
 import { lessonForDay } from '@/lib/daily';
@@ -34,17 +38,29 @@ export default function CommunityScreen() {
   }, [params.tab]);
 
   const visible = useMemo(() => posts.filter((p) => p.kind === tab), [posts, tab]);
+  const people = useMemo(() => [...new Set(posts.map((p) => p.authorName))], [posts]);
+  const tabSpace = useTabBarSpace();
+  const keyboard = useKeyboardVisible();
 
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: c.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Aurora colors={[cat.gradient[0], cat.gradient[1], c.accent]} strength={0.55} />
       <View style={[styles.column, styles.flex, { paddingTop: insets.top + Space.lg }]}>
         <View style={styles.pad}>
           <View style={styles.titleRow}>
             <Text variant="title">Community</Text>
             <LiveDot label={app.mode === 'live' ? 'Live' : 'Demo'} color={app.mode === 'live' ? c.success : c.textMuted} />
           </View>
+          {people.length > 0 && (
+            <Animated.View entering={FadeInDown.duration(400)} style={styles.presence}>
+              <AvatarStack names={people} />
+              <Text variant="caption" tone="textSecondary">
+                {people.length} {people.length === 1 ? 'person is' : 'people are'} talking about today’s Spark
+              </Text>
+            </Animated.View>
+          )}
           <View style={[styles.lessonChip, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={[styles.lessonIcon, { backgroundColor: cat.tint }]}>
               <Ionicons name={cat.icon} size={16} color="#fff" />
@@ -89,8 +105,10 @@ export default function CommunityScreen() {
             keyExtractor={(p) => p.id}
             contentContainerStyle={[styles.pad, { paddingBottom: Space.xl }]}
             keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
-              <PostItem post={item} isMine={item.authorId === app.userId} onLike={() => toggleLike(item)} />
+            renderItem={({ item, index }) => (
+              <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 60).springify().damping(16)} layout={LinearTransition.springify()}>
+                <PostItem post={item} isMine={item.authorId === app.userId} onLike={() => toggleLike(item)} />
+              </Animated.View>
             )}
             ListHeaderComponent={
               error ? (
@@ -114,7 +132,7 @@ export default function CommunityScreen() {
         )}
       </View>
 
-      <View style={[styles.column, { flexShrink: 0 }]}>
+      <View style={[styles.column, { flexShrink: 0, marginBottom: keyboard ? 0 : tabSpace - 8 }]}>
         <Composer
           key={`${tab}-${app.ratings[day] ?? 0}`}
           withRating={tab === 'review'}
@@ -134,6 +152,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   column: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', flexShrink: 1 },
   pad: { paddingHorizontal: Space.xl },
+  presence: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginBottom: Space.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Space.lg },
   lessonChip: {
     flexDirection: 'row',

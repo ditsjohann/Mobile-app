@@ -4,9 +4,28 @@
 
 Each day at 00:00 UTC a new *Spark* unlocks: a skill, a piece of history, a creative exercise, a movement, a dance step, a science idea… Everyone in the world gets the same one, so you can rate it, review it and discuss it live with everyone else learning it today.
 
-| Today | Community | Journey | Dark mode |
-|---|---|---|---|
-| ![](docs/screenshots/today.png) | ![](docs/screenshots/community.png) | ![](docs/screenshots/journey.png) | ![](docs/screenshots/today-dark.png) |
+| Reveal | Today | Hold to learn | Community | Journey |
+|---|---|---|---|---|
+| ![](docs/screenshots/reveal.png) | ![](docs/screenshots/today.png) | ![](docs/screenshots/hold.png) | ![](docs/screenshots/community.png) | ![](docs/screenshots/journey.png) |
+
+## Immersive design
+
+| Effect | Where | Code |
+|---|---|---|
+| Sealed daily card: spinning prismatic border, breathing glow, tap-to-reveal + confetti | Today | `src/components/fx/reveal-card.tsx` |
+| Aurora: drifting radial-gradient light blobs in the lesson’s colors | All tabs | `src/components/fx/aurora.tsx` |
+| 3D tilt card driven by the gyroscope (or your finger) with a holographic glare | Lesson hero | `src/components/fx/tilt-card.tsx` |
+| Rising glowing sparks | Hero, reveal card | `src/components/fx/particles.tsx` |
+| Kinetic title: words spring in one by one | Hero | `src/components/lesson-hero.tsx` |
+| Odometer countdown: digits roll | Hero, sticky header | `src/components/fx/rolling-time.tsx` |
+| Scroll parallax + pull-to-zoom hero, frosted header that slides in | Today | `src/app/(tabs)/index.tsx` |
+| Interactive step checklist with progress bar and pop animations | Today | `src/components/lesson-body.tsx` |
+| Press-and-hold to complete, liquid fill, glowing halo, haptics | Today | `src/components/fx/hold-button.tsx` |
+| Physics confetti (velocity, gravity, drag, flutter) | Reveal & completion | `src/components/fx/confetti.tsx` |
+| Floating frosted-glass tab bar with springy sliding pill | Everywhere | `src/components/tab-bar.tsx` |
+| Count-up numbers, staggered entrances, heart pop, flickering flame, gradient streak ring | All tabs | `src/components/fx/*`, `flame.tsx` |
+
+All animation runs on the UI thread via Reanimated 4.
 
 ## Features
 
@@ -27,6 +46,8 @@ Each day at 00:00 UTC a new *Spark* unlocks: a skill, a piece of history, a crea
 npm install
 npx expo start        # scan the QR code with Expo Go (iOS/Android), or press w for web
 ```
+
+**Only have a phone?** `npx expo export -p web && node scripts/build-preview.js` packs the whole app into one HTML file (`dist/preview.html`) you can host anywhere and open in a mobile browser.
 
 Out of the box the app runs in **demo mode**: everything is stored on the device and the community feed includes a few clearly-labelled sample posts.
 

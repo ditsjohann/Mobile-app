@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 
 import { Radius, Space } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
@@ -28,8 +29,27 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   );
 }
 
+export function AvatarStack({ names, size = 26 }: { names: string[]; size?: number }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {names.slice(0, 4).map((n, i) => (
+        <View key={n} style={{ marginLeft: i ? -size * 0.35 : 0, borderRadius: size, borderWidth: 2, borderColor: c.background }}>
+          <Avatar name={n} size={size} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean; onLike: () => void }) {
   const c = useColors();
+  const heart = useSharedValue(1);
+  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: heart.value }] }));
+  const like = () => {
+    heart.value = withSequence(withSpring(post.likedByMe ? 0.7 : 1.5, { damping: 5, stiffness: 400 }), withSpring(1, { damping: 8 }));
+    onLike();
+  };
   return (
     <View style={[styles.row, { borderColor: c.border }]}>
       <Avatar name={post.authorName} />
@@ -53,8 +73,10 @@ export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean
           {post.body}
         </Text>
       </View>
-      <Pressable onPress={onLike} hitSlop={10} style={styles.like} accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}>
-        <Ionicons name={post.likedByMe ? 'heart' : 'heart-outline'} size={20} color={post.likedByMe ? c.danger : c.textMuted} />
+      <Pressable onPress={like} hitSlop={10} style={styles.like} accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}>
+        <Animated.View style={heartStyle}>
+          <Ionicons name={post.likedByMe ? 'heart' : 'heart-outline'} size={20} color={post.likedByMe ? c.danger : c.textMuted} />
+        </Animated.View>
         <Text variant="caption" tone="textMuted">
           {post.likes || ''}
         </Text>

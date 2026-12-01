@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { storage as AsyncStorage } from '@/lib/storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { backend } from '@/lib/backend';
@@ -17,6 +17,8 @@ interface Profile {
   learned: Record<DayKey, string>;
   /** dayKey -> your star rating */
   ratings: Record<DayKey, number>;
+  /** days whose sealed card you've opened */
+  revealed: Record<DayKey, true>;
 }
 
 interface AppState extends Profile {
@@ -29,6 +31,7 @@ interface AppState extends Profile {
   setName(name: string): void;
   markLearned(day: DayKey): Promise<void>;
   rememberRating(day: DayKey, rating: number): void;
+  reveal(day: DayKey): void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -57,7 +60,7 @@ function computeStreaks(learned: Record<DayKey, string>, today: DayKey) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile>({ name: '', learned: {}, ratings: {} });
+  const [profile, setProfile] = useState<Profile>({ name: '', learned: {}, ratings: {}, revealed: {} });
   const [ready, setReady] = useState(false);
   const [userId, setUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +70,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const raw = await AsyncStorage.getItem(PROFILE_KEY);
         const saved: Partial<Profile> = raw ? JSON.parse(raw) : {};
-        setProfile({ name: saved.name || randomName(), learned: saved.learned ?? {}, ratings: saved.ratings ?? {} });
+        setProfile({
+          name: saved.name || randomName(),
+          learned: saved.learned ?? {},
+          ratings: saved.ratings ?? {},
+          revealed: saved.revealed ?? {},
+        });
       } catch {
         setProfile((p) => ({ ...p, name: p.name || randomName() }));
       }
@@ -105,6 +113,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setName: (name) => setProfile((p) => ({ ...p, name: name.slice(0, 40) })),
       markLearned,
       rememberRating: (day, rating) => setProfile((p) => ({ ...p, ratings: { ...p.ratings, [day]: rating } })),
+      reveal: (day) => setProfile((p) => ({ ...p, revealed: { ...p.revealed, [day]: true } })),
     };
   }, [profile, ready, userId, error, markLearned]);
 

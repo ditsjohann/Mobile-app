@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { LessonBody } from '@/components/lesson-body';
+import { TiltCard } from '@/components/fx/tilt-card';
 import { LessonHero } from '@/components/lesson-hero';
+import { Categories } from '@/constants/theme';
 import { PostItem } from '@/components/post-item';
 import { Screen } from '@/components/screen';
 import { Stars } from '@/components/stars';
@@ -23,7 +25,7 @@ export default function PastLessonScreen() {
 
   if (!valid) {
     return (
-      <Screen>
+      <Screen tabs={false}>
         <Stack.Screen options={{ title: 'Not yet' }} />
         <Locked />
       </Screen>
@@ -40,9 +42,11 @@ function PastLesson({ day }: { day: string }) {
   const top = [...posts].sort((a, b) => b.likes - a.likes).slice(0, 5);
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: Space.sm, paddingBottom: Space.xxxl * 2 }}>
+    <Screen tabs={false} aurora={[...Categories[lesson.category].gradient, c.accent]} contentContainerStyle={{ paddingTop: Space.sm, paddingBottom: Space.xxxl * 2 }}>
       <Stack.Screen options={{ title: formatDay(day, { weekday: 'short', month: 'short' }) }} />
-      <LessonHero lesson={lesson} spark={sparkNumber(day)} />
+      <TiltCard>
+        <LessonHero lesson={lesson} spark={sparkNumber(day)} />
+      </TiltCard>
       <View style={styles.summaryRow}>
         <Text variant="caption" tone="textSecondary">
           {stats.learners} learned · {stats.posts} posts

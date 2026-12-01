@@ -78,8 +78,20 @@ export function Composer({
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Space.lg, paddingTop: Space.md, paddingBottom: Space.md },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Space.md },
+  wrap: {
+    marginHorizontal: Space.lg,
+    marginBottom: Space.sm,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: Radius.xl,
+    padding: Space.sm,
+    paddingLeft: Space.md,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Space.sm, paddingRight: Space.xs, paddingTop: Space.xs },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.sm },
   input: {
     flex: 1,

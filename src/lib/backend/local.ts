@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { storage as AsyncStorage } from '@/lib/storage';
 
 import { lessonForDay, type DayKey } from '@/lib/daily';
 import type { Backend, DayStats, NewPost, Post } from './types';

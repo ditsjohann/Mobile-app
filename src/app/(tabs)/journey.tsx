@@ -2,8 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 
 import { Card } from '@/components/card';
+import { Flame } from '@/components/flame';
+import { StreakRing } from '@/components/fx/streak-ring';
 import { Avatar } from '@/components/post-item';
 import { Screen } from '@/components/screen';
 import { Stat } from '@/components/stat';
@@ -15,6 +18,7 @@ import { useToday } from '@/hooks/use-today';
 import { addDays, dateFromKey, dayIndex, formatDay, lessonForDay } from '@/lib/daily';
 
 const WEEKS = 5;
+const MILESTONES = [3, 7, 14, 30, 60, 100, 365];
 
 export default function JourneyScreen() {
   const c = useColors();
@@ -22,6 +26,7 @@ export default function JourneyScreen() {
   const today = useToday();
   const [editing, setEditing] = useState(false);
   const total = Object.keys(app.learned).length;
+  const goal = MILESTONES.find((m) => m > app.streak) ?? app.streak + 1;
 
   // Calendar grid: Monday-first weeks, the last row containing today.
   const grid = useMemo(() => {
@@ -46,42 +51,61 @@ export default function JourneyScreen() {
   }, [app.learned]);
 
   return (
-    <Screen>
-      <Text variant="title" style={{ marginBottom: Space.lg }}>
-        Your journey
-      </Text>
+    <Screen aurora={[c.accent, '#8A5BFF', '#FFC94D']}>
+      <Animated.View entering={FadeInDown.duration(500)}>
+        <Text variant="title" style={{ marginBottom: Space.lg }}>
+          Your journey
+        </Text>
+      </Animated.View>
 
-      <Card style={styles.profile}>
-        <Avatar name={app.name} size={56} />
-        <View style={{ flex: 1 }}>
-          {editing ? (
-            <TextInput
-              autoFocus
-              value={app.name}
-              onChangeText={app.setName}
-              onBlur={() => setEditing(false)}
-              onSubmitEditing={() => setEditing(false)}
-              maxLength={40}
-              style={[styles.nameInput, { color: c.text, borderColor: c.accent }]}
-            />
-          ) : (
-            <Pressable onPress={() => setEditing(true)} style={styles.nameRow} accessibilityLabel="Edit display name">
-              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {app.name}
-              </Text>
-              <Ionicons name="pencil" size={14} color={c.textMuted} />
-            </Pressable>
-          )}
-          <Text variant="caption" tone="textSecondary">
-            {app.mode === 'live' ? 'Connected · learning with the world' : 'Demo mode · saved on this device'}
+      <Animated.View entering={FadeInDown.delay(80).springify().damping(15)}>
+        <Card style={styles.profile}>
+          <Avatar name={app.name} size={56} />
+          <View style={{ flex: 1 }}>
+            {editing ? (
+              <TextInput
+                autoFocus
+                value={app.name}
+                onChangeText={app.setName}
+                onBlur={() => setEditing(false)}
+                onSubmitEditing={() => setEditing(false)}
+                maxLength={40}
+                style={[styles.nameInput, { color: c.text, borderColor: c.accent }]}
+              />
+            ) : (
+              <Pressable onPress={() => setEditing(true)} style={styles.nameRow} accessibilityLabel="Edit display name">
+                <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {app.name}
+                </Text>
+                <Ionicons name="pencil" size={14} color={c.textMuted} />
+              </Pressable>
+            )}
+            <Text variant="caption" tone="textSecondary">
+              {app.mode === 'live' ? 'Connected · learning with the world' : 'Demo mode · saved on this device'}
+            </Text>
+          </View>
+        </Card>
+      </Animated.View>
+
+      <Animated.View entering={ZoomIn.delay(160).springify().damping(14)} style={styles.ringWrap}>
+        <StreakRing progress={app.streak / goal} colors={[c.accent, '#FFC94D']} size={176} stroke={14}>
+          <Flame size={30} color={c.accent} lit={app.streak > 0} />
+          <Text variant="display" style={{ fontSize: 40, lineHeight: 46 }}>
+            {app.streak}
           </Text>
-        </View>
-      </Card>
+          <Text variant="caption" tone="textSecondary">
+            day streak
+          </Text>
+        </StreakRing>
+        <Text variant="caption" tone="textSecondary" style={{ marginTop: Space.md }}>
+          {goal - app.streak} more {goal - app.streak === 1 ? 'day' : 'days'} to your {goal}-day milestone
+        </Text>
+      </Animated.View>
 
       <View style={styles.stats}>
-        <Stat icon="flame" value={String(app.streak)} label="day streak" />
-        <Stat icon="ribbon" value={String(app.bestStreak)} label="best streak" color={c.star} />
-        <Stat icon="checkmark-done" value={String(total)} label="learned" color={c.success} />
+        <Stat index={0} icon="ribbon" value={app.bestStreak} label="best streak" color={c.star} />
+        <Stat index={1} icon="checkmark-done" value={total} label="learned" color={c.success} />
+        <Stat index={2} icon="compass" value={Object.keys(byCategory).length} label="categories" color="#8A5BFF" />
       </View>
 
       <Section title="Last 5 weeks" />
@@ -95,14 +119,15 @@ export default function JourneyScreen() {
         </View>
         {grid.map((row, r) => (
           <View key={r} style={styles.gridRow}>
-            {row.map((d) => {
+            {row.map((d, i) => {
               const future = d > today;
               const isToday = d === today;
               const done = Boolean(app.learned[d]);
               const tint = Categories[lessonForDay(d).category].tint;
               return (
-                <View
+                <Animated.View
                   key={d}
+                  entering={ZoomIn.delay(200 + (r * 7 + i) * 14).springify().damping(14)}
                   style={[
                     styles.cell,
                     {
@@ -112,7 +137,7 @@ export default function JourneyScreen() {
                     },
                   ]}>
                   {done && <Ionicons name="checkmark" size={12} color="#fff" />}
-                </View>
+                </Animated.View>
               );
             })}
           </View>
@@ -123,13 +148,16 @@ export default function JourneyScreen() {
         <>
           <Section title="What you’ve explored" />
           <View style={styles.chips}>
-            {(Object.keys(byCategory) as CategoryId[]).map((id) => (
-              <View key={id} style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }]}>
+            {(Object.keys(byCategory) as CategoryId[]).map((id, i) => (
+              <Animated.View
+                key={id}
+                entering={FadeInRight.delay(i * 60).springify()}
+                style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }]}>
                 <Ionicons name={Categories[id].icon} size={14} color={Categories[id].tint} />
                 <Text variant="caption">
                   {Categories[id].label} · {byCategory[id]}
                 </Text>
-              </View>
+              </Animated.View>
             ))}
           </View>
         </>
@@ -146,30 +174,36 @@ export default function JourneyScreen() {
           const l = lessonForDay(d);
           const cat = Categories[l.category];
           return (
-            <Pressable
-              key={d}
-              onPress={() => router.push({ pathname: '/lesson/[day]', params: { day: d } })}
-              style={({ pressed }) => [
-                styles.pastRow,
-                { borderBottomColor: c.border, borderBottomWidth: i === past.length - 1 ? 0 : StyleSheet.hairlineWidth, opacity: pressed ? 0.6 : 1 },
-              ]}>
-              <View style={[styles.pastIcon, { backgroundColor: cat.tint }]}>
-                <Ionicons name={cat.icon} size={16} color="#fff" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="label" numberOfLines={1}>
-                  {l.title}
-                </Text>
-                <Text variant="caption" tone="textMuted">
-                  {formatDay(d, { weekday: 'short', month: 'short' })}
-                </Text>
-              </View>
-              {app.learned[d] ? (
-                <Ionicons name="checkmark-circle" size={20} color={c.success} />
-              ) : (
-                <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
-              )}
-            </Pressable>
+            <Animated.View key={d} entering={FadeInDown.delay(300 + i * 40).duration(400)}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/lesson/[day]', params: { day: d } })}
+                style={({ pressed }) => [
+                  styles.pastRow,
+                  {
+                    borderBottomColor: c.border,
+                    borderBottomWidth: i === past.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                    opacity: pressed ? 0.6 : 1,
+                    transform: [{ scale: pressed ? 0.98 : 1 }],
+                  },
+                ]}>
+                <View style={[styles.pastIcon, { backgroundColor: cat.tint }]}>
+                  <Ionicons name={cat.icon} size={16} color="#fff" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="label" numberOfLines={1}>
+                    {l.title}
+                  </Text>
+                  <Text variant="caption" tone="textMuted">
+                    {formatDay(d, { weekday: 'short', month: 'short' })}
+                  </Text>
+                </View>
+                {app.learned[d] ? (
+                  <Ionicons name="checkmark-circle" size={20} color={c.success} />
+                ) : (
+                  <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+                )}
+              </Pressable>
+            </Animated.View>
           );
         })}
       </Card>
@@ -189,6 +223,7 @@ const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nameInput: { fontFamily: Fonts.semibold, fontSize: 17, borderBottomWidth: 2, paddingVertical: 2 },
+  ringWrap: { alignItems: 'center', marginTop: Space.xxl, marginBottom: Space.lg },
   stats: { flexDirection: 'row', gap: Space.sm, marginTop: Space.md },
   gridRow: { flexDirection: 'row', gap: 6 },
   weekday: { flex: 1, textAlign: 'center' },
