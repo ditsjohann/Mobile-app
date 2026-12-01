@@ -65,7 +65,7 @@ function PastLesson({ day, id }: { day: string; id?: string }) {
                 Top from the room
               </Text>
               {top.map((p) => (
-                <PostItem key={p.id} post={p} isMine={p.authorId === app.userId} onLike={() => toggleLike(p)} />
+                <PostItem key={p.id} post={p} isMine={p.authorId === app.userId} myName={app.name} onLike={() => toggleLike(p)} />
               ))}
             </View>
           ) : null

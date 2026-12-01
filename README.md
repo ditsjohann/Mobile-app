@@ -24,7 +24,7 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
 
 ## Features
 
-- **Six chapters per lesson**: a story, the lesson itself (with a step checklist), a worked example with a "Did you know?" note, hands-on practice, a 3-question quiz with explanations, and a challenge.
+- **Six chapters per lesson** (tap a chapter in the top bar to jump; “mark as learned” unlocks after the quiz): a story, the lesson itself (with a step checklist), a worked example with a "Did you know?" note, hands-on practice, a 3-question quiz with explanations, and a challenge.
 - **Practice that changes with the topic**, in 8 interactive types (`src/components/activities/`):
   - **Write it**: text box with live word or haiku-syllable counters; save it or share it to the discussion
   - **Put it in order**: tap steps or events into sequence, then check
@@ -36,12 +36,16 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
   - **Memory test**: memorize words against the clock, then pick them out from decoys
 - **Your mix**: choose *Surprise me* (one random topic a day, the same for the whole world) or pick topics. Everyone learning a topic on a given day gets the same lesson and shares one discussion room.
 - **Community**: live Discussion and Reviews for your lesson's room, with likes and real-time updates.
-- **Journey**: streak with milestones, a 5-week calendar colored by topic, topics explored, your mix, and the archive of past Sparks.
+- **Journey**: streak with milestones and **streak freezes** (earn one every 7 days, it covers a single missed day), a 5-week calendar colored by topic, topics explored, your mix, settings, and the archive of past Sparks.
+- **Settings**: sounds on/off, text size (Normal / Large / Largest), and a daily reminder when the new page drops (phone app).
+- **Sounds**: page rip, beat clicks with a 5-6-7-8 count-in, breathing chimes, right/wrong cues. Generated in `assets/sounds/`.
+- **Diagrams and sources**: hand-drawn figures for lessons that are easier to see (`src/components/figures.tsx`), and further-reading links for every lesson (`src/data/sources.ts`).
+- **Share** what you learned after finishing; renaming yourself updates your past posts.
 - Light and dark mode, iOS / Android / web from one codebase.
 
 ## How “same lesson for everyone” works
 
-`src/lib/daily.ts` gives every topic a lesson of the day using a deterministic, seeded shuffle of that topic’s lessons (`src/data/lessons/`). Every device computes the same answer with no server round-trip, and nothing repeats until the topic’s lessons are used up. The world’s Spark is a random topic of the day. People with a mix get the world’s Spark when its topic is in their mix; otherwise their topics take turns. Add lessons to a topic file to lengthen its cycle (there are currently 4 per topic, 36 in total).
+`src/lib/daily.ts` gives every topic a lesson of the day using a deterministic, seeded shuffle of that topic’s lessons (`src/data/lessons/`). Every device computes the same answer with no server round-trip, and nothing repeats until the topic’s lessons are used up. The world’s Spark is a random topic of the day. People with a mix get, each day, whichever of their topics’ lessons they have gone longest without seeing (ties go to the world’s Spark, so rooms stay busy). That schedule is a pure function of the topics and the date, so every device agrees, and nobody sees a repeat until their whole mix has been shown: 8 days for two topics, 36 for “Surprise me”. Add lessons to a topic file to lengthen its cycle (there are currently 4 per topic, 36 in total).
 
 ## Run it
 

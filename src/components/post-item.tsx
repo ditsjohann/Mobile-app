@@ -41,7 +41,8 @@ export function AvatarStack({ names, size = 26 }: { names: string[]; size?: numb
   );
 }
 
-export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean; onLike: () => void }) {
+export function PostItem({ post, isMine, myName, onLike }: { post: Post; isMine: boolean; myName?: string; onLike: () => void }) {
+  const name = isMine && myName ? myName : post.authorName;
   const c = useColors();
   const heart = useSharedValue(1);
   const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: heart.value }] }));
@@ -51,11 +52,11 @@ export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean
   };
   return (
     <View style={[styles.row, { borderColor: c.border }]}>
-      <Avatar name={post.authorName} />
+      <Avatar name={name} />
       <View style={styles.main}>
         <View style={styles.header}>
           <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {post.authorName}
+            {name}
           </Text>
           {isMine && <Tag label="You" color={c.text} />}
           {post.sample && <Tag label="Sample" color={c.textMuted} />}

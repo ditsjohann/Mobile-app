@@ -1,5 +1,7 @@
 import { storage as AsyncStorage } from '@/lib/storage';
 
+import { LESSON_BY_ID } from '@/data/lessons';
+import type { Activity } from '@/data/types';
 import type { Backend, DayStats, NewPost, Post, SparkKey } from './types';
 
 const POSTS_KEY = 'spark:demo:posts:v1';
@@ -24,18 +26,23 @@ const writeJSON = (key: string, value: unknown) => AsyncStorage.setItem(key, JSO
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 // ---- Sample community (demo mode only, clearly flagged as `sample`) ----
+// Written per practice type so they always fit the lesson they appear under.
 const SAMPLE_PEOPLE = ['Amara', 'Kenji', 'Lucía', 'Tomasz', 'Priya', 'Noah', 'Aiyana', 'Sven'];
-const SAMPLE_DISCUSSION = [
-  'Never would have picked this myself — that’s exactly why I love this app.',
-  'Tried it on my lunch break. Harder than it looks!',
-  'Anyone else doing this with their kids today? Mine are obsessed.',
-  'The challenge at the end is the best part. Day {n} and still going.',
-  'I knew a bit about this already but step 3 was new to me.',
-];
+const BY_ACTIVITY: Record<Activity['type'], string[]> = {
+  order: ['Got the order wrong on my first try. The second time it clicked.', 'Putting the steps in order helped more than reading them.'],
+  match: ['Matched them all, but only after two wrong guesses.', 'The matching game is a sneaky good way to remember these.'],
+  timer: ['Did the whole timer. Harder than it looks!', 'I paused halfway, but I finished it.'],
+  beats: ['Started on Slow, made it to Normal by the end.', 'Counting out loud with the beat counter really helps.'],
+  truefalse: ['Got one of the true/false ones wrong and learned something.', 'The explanations after each card are great.'],
+  reflect: ['Writing it down made it stick.', 'I saved mine to read again next week.'],
+  input: ['Typing the answers is way harder than multiple choice.', 'Needed one hint, then got the rest.'],
+  recall: ['The memory test is wild. Got all six with the palace trick!', 'Forgot one word. Doing it again tonight.'],
+};
+const GENERIC = ['Never would have picked this myself. That’s why I like this app.', 'Doing this one with my kids tonight.'];
 const SAMPLE_REVIEWS = [
-  { rating: 5, body: 'Short, clear, and I actually did it. Perfect daily dose.' },
-  { rating: 4, body: 'Great one. Would love a video for the trickier step.' },
-  { rating: 5, body: 'Learned something I’ll use for life.' },
+  { rating: 5, body: 'Short, clear, and I actually did it.' },
+  { rating: 4, body: 'Great one. Would love a video for the trickier part.' },
+  { rating: 5, body: 'Learned something I’ll use.' },
 ];
 
 function hash(s: string) {
@@ -45,27 +52,31 @@ function hash(s: string) {
 }
 
 function samplePosts({ day, lessonId }: SparkKey): Post[] {
+  const lesson = LESSON_BY_ID[lessonId];
+  if (!lesson) return [];
   const h = hash(day + lessonId);
   const base = new Date(day + 'T00:00:00Z').getTime();
   const at = (i: number) => new Date(Math.min(Date.now() - 60_000 * (i + 1), base + 3600_000 * (1 + i * 2))).toISOString();
   const person = (i: number) => SAMPLE_PEOPLE[(h + i * 3) % SAMPLE_PEOPLE.length];
-  const posts: Post[] = [];
-  for (let i = 0; i < 3; i++) {
-    posts.push({
-      id: `sample-d-${day}-${lessonId}-${i}`,
-      day,
-      lessonId,
-      kind: 'discussion',
-      body: SAMPLE_DISCUSSION[(h + i) % SAMPLE_DISCUSSION.length].replace('{n}', String((h % 40) + 3)),
-      rating: null,
-      authorId: `sample-${i}`,
-      authorName: person(i),
-      likes: (h >>> (i * 3)) % 24,
-      likedByMe: false,
-      createdAt: at(i),
-      sample: true,
-    });
-  }
+  const lines = [
+    BY_ACTIVITY[lesson.activity.type][h % 2],
+    `Challenge for today: ${lesson.challenge.charAt(0).toLowerCase()}${lesson.challenge.slice(1)} Who’s in?`,
+    GENERIC[(h >>> 3) % GENERIC.length],
+  ];
+  const posts: Post[] = lines.map((body, i) => ({
+    id: `sample-d-${day}-${lessonId}-${i}`,
+    day,
+    lessonId,
+    kind: 'discussion',
+    body,
+    rating: null,
+    authorId: `sample-${i}`,
+    authorName: person(i),
+    likes: (h >>> (i * 3)) % 24,
+    likedByMe: false,
+    createdAt: at(i),
+    sample: true,
+  }));
   SAMPLE_REVIEWS.forEach((r, i) =>
     posts.push({
       id: `sample-r-${day}-${lessonId}-${i}`,
@@ -123,6 +134,16 @@ export function createLocalBackend(): Backend {
       });
       await writeJSON(POSTS_KEY, posts);
       emit(input);
+    },
+
+    async rename(name) {
+      const posts = await readJSON<Post[]>(POSTS_KEY, []);
+      if (!posts.some((p) => p.authorId === userId && p.authorName !== name)) return;
+      await writeJSON(POSTS_KEY, posts.map((p) => (p.authorId === userId ? { ...p, authorName: name } : p)));
+      [...new Set(posts.filter((p) => p.authorId === userId).map((p) => `${p.day}|${p.lessonId}`))].forEach((r) => {
+        const [day, lessonId] = r.split('|');
+        emit({ day, lessonId });
+      });
     },
 
     async toggleLike(post) {

@@ -49,6 +49,8 @@ export interface Backend {
   createPost(input: NewPost): Promise<void>;
   toggleLike(post: Post): Promise<void>;
   markLearned(key: SparkKey): Promise<void>;
+  /** Updates your display name on everything you've posted. */
+  rename(name: string): Promise<void>;
   getStats(key: SparkKey): Promise<DayStats>;
   /** Calls `onChange` whenever anything in that room changes. Returns unsubscribe. */
   subscribe(key: SparkKey, onChange: () => void): () => void;

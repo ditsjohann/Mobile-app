@@ -152,7 +152,7 @@ export const DANCE: Lesson[] = [
       type: 'beats',
       prompt: 'Rock forward and back with the counts.',
       bpm: 100,
-      counts: ['L step fwd', 'R kick', 'R step back', 'L touch', 'L step fwd', 'R kick', 'R step back', 'L touch'],
+      counts: ['L step fwd', 'R kick', 'R step back', 'L touch back', 'L step fwd', 'R kick', 'R step back', 'L touch back'],
     },
     quiz: [
       { q: 'How many counts is the Charleston basic?', options: ['3', '4', '6'], answer: 1, why: 'Step, kick, step, touch.' },

@@ -102,7 +102,8 @@ function ModeCard({ active, icon, title, body, onPress }: { active: boolean; ico
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
+      accessibilityLabel={title}
+      accessibilityState={{ selected: active, checked: active }}
       style={({ pressed }) => [
         styles.mode,
         { borderColor: active ? c.line : c.border, backgroundColor: active ? c.surface : 'transparent', transform: [{ translateX: pressed ? 2 : 0 }] },

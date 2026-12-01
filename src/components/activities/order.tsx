@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { Space } from '@/constants/theme';
+import { play } from '@/lib/sound';
 import { Button } from '../button';
 import { Kip } from '../mascot';
 import { Text } from '../text';
@@ -85,7 +86,15 @@ export function OrderActivity({ prompt, items, color }: { prompt: string; items:
           ))}
         </View>
       )}
-      {!checked && picked.length === items.length && <Button label="Check my order" onPress={() => setChecked(true)} />}
+      {!checked && picked.length === items.length && (
+        <Button
+          label="Check my order"
+          onPress={() => {
+            play(picked.every((p, i) => p === items[i]) ? 'success' : 'wrong', 0.7);
+            setChecked(true);
+          }}
+        />
+      )}
     </ActivityFrame>
   );
 }

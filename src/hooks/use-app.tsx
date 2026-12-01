@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { TextScaleContext } from '@/hooks/use-text-scale';
+
 import { backend } from '@/lib/backend';
 import { addDays, dayKeyFor, DEFAULT_PREFS, type DayKey, type Prefs } from '@/lib/daily';
+import { play, setSoundEnabled } from '@/lib/sound';
 import { storage } from '@/lib/storage';
 
 const PROFILE_KEY = 'spark:profile:v2';
@@ -27,6 +30,19 @@ interface Profile {
   notes: Record<string, string>;
   /** `${day}:${lessonId}` -> quiz score */
   scores: Record<string, number>;
+  /** streak freezes in the bank (earned every 7 days of streak, max 2) */
+  freezes: number;
+  /** days a freeze covered */
+  frozen: Record<DayKey, true>;
+  settings: Settings;
+}
+
+export interface Settings {
+  sound: boolean;
+  /** text size multiplier */
+  textScale: number;
+  /** daily reminder when the new page drops (phone app only) */
+  reminder: boolean;
 }
 
 const EMPTY: Profile = {
@@ -39,6 +55,9 @@ const EMPTY: Profile = {
   revealed: {},
   notes: {},
   scores: {},
+  freezes: 0,
+  frozen: {},
+  settings: { sound: true, textScale: 1, reminder: false },
 };
 
 interface AppState extends Profile {
@@ -56,17 +75,23 @@ interface AppState extends Profile {
   reveal(day: DayKey): void;
   saveNote(key: string, text: string): void;
   saveScore(key: string, score: number): void;
+  setSettings(patch: Partial<Settings>): void;
+  /** true right after a freeze saved the streak today (for a one-time message) */
+  freezeUsedOn: DayKey | null;
 }
 
 const Ctx = createContext<AppState | null>(null);
 
-function computeStreaks(learned: Record<DayKey, string>, today: DayKey) {
-  const days = new Set(Object.keys(learned));
+function computeStreaks(learned: Record<DayKey, string>, frozen: Record<DayKey, true>, today: DayKey) {
+  // Frozen days keep a streak alive but don't add to it.
+  const kept = new Set([...Object.keys(learned), ...Object.keys(frozen)]);
+  const days = kept;
+  const count = (d: DayKey) => (learned[d] ? 1 : 0);
   // Counts back from today (or yesterday, so it isn't "lost" before you open the app).
   let cursor = days.has(today) ? today : addDays(today, -1);
   let streak = 0;
   while (days.has(cursor)) {
-    streak++;
+    streak += count(cursor);
     cursor = addDays(cursor, -1);
   }
   let best = 0;
@@ -75,7 +100,7 @@ function computeStreaks(learned: Record<DayKey, string>, today: DayKey) {
     let len = 0;
     let c = d;
     while (days.has(c)) {
-      len++;
+      len += count(c);
       c = addDays(c, 1);
     }
     best = Math.max(best, len);
@@ -88,13 +113,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [userId, setUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [freezeUsedOn, setFreezeUsedOn] = useState<DayKey | null>(null);
+  const today = dayKeyFor();
 
   useEffect(() => {
     (async () => {
       try {
         const raw = await storage.getItem(PROFILE_KEY);
         const saved: Partial<Profile> = raw ? JSON.parse(raw) : {};
-        setProfile({ ...EMPTY, ...saved, name: saved.name || randomName() });
+        const loaded: Profile = { ...EMPTY, ...saved, settings: { ...EMPTY.settings, ...saved.settings }, name: saved.name || randomName() };
+        // Streak freeze: if exactly yesterday was missed and you have a freeze, it covers that day.
+        const now = dayKeyFor();
+        const yesterday = addDays(now, -1);
+        const before = addDays(now, -2);
+        if (loaded.freezes > 0 && !loaded.learned[now] && !loaded.learned[yesterday] && !loaded.frozen[yesterday] && (loaded.learned[before] || loaded.frozen[before])) {
+          loaded.freezes -= 1;
+          loaded.frozen = { ...loaded.frozen, [yesterday]: true };
+          setFreezeUsedOn(now);
+        }
+        setProfile(loaded);
       } catch {
         setProfile({ ...EMPTY, name: randomName() });
       }
@@ -111,12 +148,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (ready) storage.setItem(PROFILE_KEY, JSON.stringify(profile)).catch(() => {});
   }, [profile, ready]);
 
+
+  useEffect(() => setSoundEnabled(profile.settings.sound), [profile.settings.sound]);
+
   const markLearned = useCallback(async (day: DayKey, lessonId: string) => {
-    setProfile((p) =>
-      p.learned[day]
-        ? p
-        : { ...p, learned: { ...p.learned, [day]: new Date().toISOString() }, history: { ...p.history, [day]: lessonId } },
-    );
+    setProfile((p) => {
+      if (p.learned[day]) return p;
+      const learned = { ...p.learned, [day]: new Date().toISOString() };
+      const { streak } = computeStreaks(learned, p.frozen, day);
+      // Every 7 days of streak earns a freeze (bank holds 2).
+      const freezes = streak > 0 && streak % 7 === 0 ? Math.min(2, p.freezes + 1) : p.freezes;
+      return { ...p, learned, freezes, history: { ...p.history, [day]: lessonId } };
+    });
+    play('success');
     try {
       await backend.markLearned({ day, lessonId });
     } catch {
@@ -125,15 +169,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => {
-    const today = dayKeyFor();
     return {
       ...profile,
-      ...computeStreaks(profile.learned, today),
+      ...computeStreaks(profile.learned, profile.frozen, today),
+      freezeUsedOn,
       ready,
       userId,
       mode: backend.mode,
       error,
-      setName: (name) => setProfile((p) => ({ ...p, name: name.slice(0, 40) })),
+      setName: (name) => {
+        const next = name.slice(0, 40);
+        setProfile((p) => ({ ...p, name: next }));
+        backend.rename(next).catch(() => {});
+      },
+      setSettings: (patch) => setProfile((p) => ({ ...p, settings: { ...p.settings, ...patch } })),
       setPrefs: (prefs) => setProfile((p) => ({ ...p, prefs })),
       finishOnboarding: (prefs) => setProfile((p) => ({ ...p, prefs, onboarded: true })),
       markLearned,
@@ -142,9 +191,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveNote: (key, text) => setProfile((p) => ({ ...p, notes: { ...p.notes, [key]: text } })),
       saveScore: (key, score) => setProfile((p) => ({ ...p, scores: { ...p.scores, [key]: score } })),
     };
-  }, [profile, ready, userId, error, markLearned]);
+  }, [profile, ready, userId, error, markLearned, today, freezeUsedOn]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <TextScaleContext.Provider value={profile.settings.textScale}>{children}</TextScaleContext.Provider>
+    </Ctx.Provider>
+  );
 }
 
 export function useApp() {

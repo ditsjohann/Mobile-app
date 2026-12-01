@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Fonts, Radius, Space } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
@@ -58,11 +58,21 @@ export function Composer({
           multiline
           numberOfLines={1}
           maxLength={1000}
+          onKeyPress={(e) => {
+            // On a computer, Enter sends and Shift+Enter adds a line.
+            const ne = e.nativeEvent as { key?: string; shiftKey?: boolean };
+            if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
           style={[styles.input, { color: c.text, backgroundColor: c.background, borderWidth: 1, borderColor: c.border }]}
         />
         <Pressable
           onPress={send}
           disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSend, busy }}
           accessibilityLabel="Send"
           style={[styles.send, { backgroundColor: canSend ? c.accent : c.surfaceAlt, borderColor: canSend ? c.line : c.border }]}>
           {busy ? <ActivityIndicator color="#111" /> : <Ionicons name="arrow-up" size={20} color={canSend ? '#111110' : c.textMuted} />}

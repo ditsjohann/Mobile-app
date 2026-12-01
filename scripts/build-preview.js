@@ -14,10 +14,10 @@ const KEEP = /(Ionicons|BigShouldersDisplay_800ExtraBold|BigShouldersDisplay_900
 
 const inlined = scripts.map((src) => {
   let js = fs.readFileSync(path.join(dist, src), 'utf8');
-  js = js.replace(/"(\/assets\/[^"]+\.ttf)"/g, (m, url) => {
-    if (!KEEP.test(url)) return m;
+  js = js.replace(/"(\/assets\/[^"]+\.(ttf|wav))"/g, (m, url, ext) => {
+    if (ext === 'ttf' && !KEEP.test(url)) return m;
     const data = fs.readFileSync(path.join(dist, url)).toString('base64');
-    return JSON.stringify(`data:font/ttf;base64,${data}`);
+    return JSON.stringify(`data:${ext === 'ttf' ? 'font/ttf' : 'audio/wav'};base64,${data}`);
   });
   return `<script>${js.replace(/<\/script/gi, '<\\/script')}</script>`;
 });

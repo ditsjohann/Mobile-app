@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
@@ -15,7 +15,9 @@ import { Categories, Fonts, INK, Radius, Space, Stroke, type CategoryId } from '
 import { useApp } from '@/hooks/use-app';
 import { useColors } from '@/hooks/use-colors';
 import { useToday } from '@/hooks/use-today';
+import { Segmented } from '@/components/segmented';
 import { addDays, dateFromKey, dayIndex, formatDay, lessonById, sparkFor } from '@/lib/daily';
+import { releaseTimeLocal, setDailyReminder } from '@/lib/reminders';
 
 const WEEKS = 5;
 const MILESTONES = [3, 7, 14, 30, 60, 100, 365];
@@ -25,6 +27,13 @@ export default function JourneyScreen() {
   const app = useApp();
   const today = useToday();
   const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(app.name);
+  const [reminderMsg, setReminderMsg] = useState<string | null>(null);
+  const commitName = () => {
+    if (draft.trim()) app.setName(draft.trim());
+    else setDraft(app.name);
+    setEditing(false);
+  };
   const total = Object.keys(app.learned).length;
   const goal = MILESTONES.find((m) => m > app.streak) ?? app.streak + 1;
   const lessonOn = (d: string) => lessonById(app.history[d]) ?? sparkFor(d, app.prefs).lesson;
@@ -59,17 +68,30 @@ export default function JourneyScreen() {
         <Avatar name={app.name} size={52} />
         <View style={{ flex: 1 }}>
           {editing ? (
-            <TextInput
-              autoFocus
-              value={app.name}
-              onChangeText={app.setName}
-              onBlur={() => setEditing(false)}
-              onSubmitEditing={() => setEditing(false)}
-              maxLength={40}
-              style={[styles.nameInput, { color: c.text, borderColor: c.line }]}
-            />
+            <View>
+              <TextInput
+                autoFocus
+                value={draft}
+                onChangeText={setDraft}
+                onBlur={commitName}
+                onSubmitEditing={commitName}
+                maxLength={40}
+                accessibilityLabel="Display name"
+                style={[styles.nameInput, { color: c.text, borderColor: c.line }]}
+              />
+              <Text variant="mono" tone={draft.length >= 40 ? 'danger' : 'textMuted'}>
+                {draft.length}/40 · also renames your posts
+              </Text>
+            </View>
           ) : (
-            <Pressable onPress={() => setEditing(true)} style={styles.nameRow} accessibilityLabel="Edit display name">
+            <Pressable
+              onPress={() => {
+                setDraft(app.name);
+                setEditing(true);
+              }}
+              style={styles.nameRow}
+              accessibilityRole="button"
+              accessibilityLabel="Edit display name">
               <Text variant="title" numberOfLines={1} style={{ fontSize: 26, lineHeight: 28, flexShrink: 1 }}>
                 {app.name}
               </Text>
@@ -104,6 +126,9 @@ export default function JourneyScreen() {
             <Text variant="overline" tone="ink">
               Topics {Object.keys(byCategory).length}/9
             </Text>
+            <Text variant="overline" tone="ink" accessibilityLabel={`${app.freezes} streak freezes`}>
+              ❄ Freezes {app.freezes}/2
+            </Text>
           </View>
         </View>
         <View style={styles.milestone}>
@@ -112,7 +137,7 @@ export default function JourneyScreen() {
           ))}
         </View>
         <Text variant="mono" tone="ink">
-          {goal - app.streak} {goal - app.streak === 1 ? 'day' : 'days'} to your {goal}-day milestone
+          {goal - app.streak} {goal - app.streak === 1 ? 'day' : 'days'} to your {goal}-day milestone · every 7 days earns a freeze that covers one missed day
         </Text>
       </Animated.View>
 
@@ -150,6 +175,60 @@ export default function JourneyScreen() {
         <Button label="Change mix" icon="options" compact variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/mix')} />
       </Card>
 
+      {/* Settings */}
+      <Section title="Settings" />
+      <Card style={{ gap: Space.lg }}>
+        <View style={styles.settingRow}>
+          <View style={{ flex: 1 }}>
+            <Text variant="label">Sounds</Text>
+            <Text variant="caption" tone="textSecondary">
+              Clicks, chimes and the page tearing
+            </Text>
+          </View>
+          <Switch
+            value={app.settings.sound}
+            onValueChange={(v) => app.setSettings({ sound: v })}
+            accessibilityLabel="Sounds"
+            trackColor={{ true: c.accent, false: c.surfaceAlt }}
+            thumbColor={c.line}
+          />
+        </View>
+        <View style={{ gap: Space.sm }}>
+          <Text variant="label">Text size</Text>
+          <Segmented
+            value={String(app.settings.textScale)}
+            onChange={(v) => app.setSettings({ textScale: Number(v) })}
+            options={[
+              { value: '1', label: 'Normal' },
+              { value: '1.15', label: 'Large' },
+              { value: '1.3', label: 'Largest' },
+            ]}
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <View style={{ flex: 1 }}>
+            <Text variant="label">Daily reminder</Text>
+            <Text variant="caption" tone="textSecondary">
+              {reminderMsg ?? `When the new page drops: ${releaseTimeLocal()} your time`}
+            </Text>
+          </View>
+          <Switch
+            value={app.settings.reminder}
+            accessibilityLabel="Daily reminder"
+            trackColor={{ true: c.accent, false: c.surfaceAlt }}
+            thumbColor={c.line}
+            onValueChange={async (v) => {
+              const r = await setDailyReminder(v);
+              if (r === 'scheduled' || r === 'off') {
+                app.setSettings({ reminder: v });
+                setReminderMsg(r === 'scheduled' ? `On: every day at ${releaseTimeLocal()}` : null);
+              } else if (r === 'denied') setReminderMsg('Notifications are blocked. Allow them in your phone settings.');
+              else setReminderMsg(Platform.OS === 'web' ? 'Reminders work in the phone app.' : 'Reminders aren’t available here.');
+            }}
+          />
+        </View>
+      </Card>
+
       {/* Calendar */}
       <Section title="Last 5 weeks" />
       <Card style={{ gap: 6 }}>
@@ -166,6 +245,7 @@ export default function JourneyScreen() {
               const future = d > today;
               const isToday = d === today;
               const learnedL = app.learned[d] ? lessonById(app.history[d]) : undefined;
+              const frozen = Boolean(app.frozen[d]);
               return (
                 <Animated.View
                   key={d}
@@ -179,7 +259,11 @@ export default function JourneyScreen() {
                       opacity: future ? 0.4 : 1,
                     },
                   ]}>
-                  <Text style={[styles.cellNum, { color: learnedL ? INK : c.textMuted }]}>{dateFromKey(d).getUTCDate()}</Text>
+                  <Text
+                    accessibilityLabel={frozen ? `${dateFromKey(d).getUTCDate()}, covered by a streak freeze` : undefined}
+                    style={[styles.cellNum, { color: learnedL ? INK : frozen ? c.text : c.textMuted }]}>
+                    {frozen ? '❄' : dateFromKey(d).getUTCDate()}
+                  </Text>
                 </Animated.View>
               );
             })}
@@ -275,6 +359,7 @@ const styles = StyleSheet.create({
   section: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.xxl, marginBottom: Space.md },
   rule: { flex: 1, height: Stroke.bold },
   mixRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   gridRow: { flexDirection: 'row', gap: 5 },
   weekday: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, height: 36, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },

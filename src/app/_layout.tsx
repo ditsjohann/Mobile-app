@@ -5,12 +5,21 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { Fonts, Palette } from '@/constants/theme';
 import { AppProvider } from '@/hooks/use-app';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Web: a clearly visible keyboard focus ring (yellow with an ink edge).
+if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('spark-focus')) {
+  const style = document.createElement('style');
+  style.id = 'spark-focus';
+  style.textContent =
+    ':focus-visible{outline:3px solid #FFD21F !important;outline-offset:2px;box-shadow:0 0 0 5px #111110 !important;border-radius:3px}';
+  document.head.appendChild(style);
+}
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';

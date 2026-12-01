@@ -5,6 +5,7 @@ import Animated, { FadeIn, SlideInRight } from 'react-native-reanimated';
 
 import { Fonts, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
+import { play } from '@/lib/sound';
 import { Button } from '../button';
 import { Kip } from '../mascot';
 import { Text } from '../text';
@@ -30,6 +31,7 @@ export function TrueFalseActivity({
   const answer = (v: boolean) => {
     if (given !== undefined) return;
     const ok = v === s.answer;
+    play(ok ? 'pop' : 'wrong', 0.8);
     if (Platform.OS !== 'web')
       Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
     setAnswers((a) => [...a, v]);

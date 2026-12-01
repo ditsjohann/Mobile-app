@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Space } from '@/constants/theme';
+import { play } from '@/lib/sound';
 import { Button } from '../button';
 import { Kip } from '../mascot';
 import { Text } from '../text';
@@ -23,10 +24,12 @@ export function MatchActivity({ prompt, pairs, color }: { prompt: string; pairs:
     if (sel == null || usedRight.has(r)) return;
     setTries((t) => t + 1);
     if (pairs[sel][1] === r) {
+      play('pop', 0.7);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setMatched((m) => ({ ...m, [sel]: r }));
       setSel(null);
     } else {
+      play('wrong', 0.6);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       setWrong(r);
       setTimeout(() => setWrong(null), 600);

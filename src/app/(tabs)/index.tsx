@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useRef, useState } from 'react';
+import { Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   FadeInDown,
@@ -34,6 +35,7 @@ import { useCommunity } from '@/hooks/use-community';
 import { useSpark } from '@/hooks/use-spark';
 import { useNow } from '@/hooks/use-today';
 import { dateFromKey, formatCountdown, msUntilNextSpark, sparkNumber } from '@/lib/daily';
+import { releaseTimeLocal } from '@/lib/reminders';
 
 export default function TodayScreen() {
   const c = useColors();
@@ -48,6 +50,12 @@ export default function TodayScreen() {
   const noteKey = `${day}:${lesson.id}`;
   const myRating = app.ratings[day] ?? 0;
   const [burst, setBurst] = useState({ n: 0, y: 0.5 });
+  const [rated, setRated] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
+  const quizDone = app.scores[noteKey] !== undefined;
+  const scrollRef = useRef<Animated.ScrollView>(null);
+  const HEADER_H = insets.top + 70;
+  const jumpTo = (i: number) => scrollRef.current?.scrollTo({ y: Math.max(0, chaptersTop.value + ys.value[i] - HEADER_H), animated: true });
 
   const scrollY = useSharedValue(0);
   const chaptersTop = useSharedValue(0);
@@ -67,10 +75,9 @@ export default function TodayScreen() {
   });
   const headerStyle = useAnimatedStyle(() => {
     const start = chaptersTop.value - 140;
-    return {
-      opacity: interpolate(scrollY.value, [start, start + 60], [0, 1], Extrapolation.CLAMP),
-      transform: [{ translateY: interpolate(scrollY.value, [start, start + 60], [-20, 0], Extrapolation.CLAMP) }],
-    };
+    const k = interpolate(scrollY.value, [start, start + 60], [0, 1], Extrapolation.CLAMP);
+    // Fully hidden = moved off screen, so it never catches taps meant for the content.
+    return { opacity: k, transform: [{ translateY: k < 0.02 ? -400 : (k - 1) * 20 }] };
   });
 
   const tear = () => {
@@ -80,6 +87,21 @@ export default function TodayScreen() {
   const complete = async () => {
     setBurst((b) => ({ n: b.n + 1, y: 0.8 }));
     await app.markLearned(day, lesson.id);
+  };
+  const shareResult = async () => {
+    const msg = `I learned “${lesson.title}” today on Daily Spark (Spark №${sparkNumber(day)}).${app.streak > 1 ? ` ${app.streak}-day streak 🔥` : ''} Everyone on Earth gets the same lesson. Join me!`;
+    try {
+      const r = await Share.share({ message: msg });
+      if (r.action === Share.dismissedAction) return;
+      setShared('Shared!');
+    } catch {
+      try {
+        await Clipboard.setStringAsync(msg);
+        setShared('Copied to clipboard');
+      } catch {
+        setShared(msg);
+      }
+    }
   };
   const share = async (text: string) => {
     await post({ day, lessonId: lesson.id, kind: 'discussion', body: text, rating: null, authorName: app.name });
@@ -94,6 +116,8 @@ export default function TodayScreen() {
     <View style={[styles.flex, { backgroundColor: c.background }]}>
       <DotGrid />
       <Animated.ScrollView
+        ref={scrollRef}
+        scrollEnabled={revealed}
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
@@ -112,7 +136,10 @@ export default function TodayScreen() {
             <Pressable onPress={() => router.push('/mix')} accessibilityLabel="Change your topic mix" style={[styles.square, { borderColor: c.line, backgroundColor: c.surface }]}>
               <Ionicons name="options" size={18} color={c.text} />
             </Pressable>
-            <View style={[styles.streak, { borderColor: c.line, backgroundColor: c.accent }]}>
+            <View
+              accessible
+              accessibilityLabel={`${app.streak}-day streak${app.freezes ? `, ${app.freezes} streak ${app.freezes === 1 ? 'freeze' : 'freezes'}` : ''}`}
+              style={[styles.streak, { borderColor: c.line, backgroundColor: c.accent }]}>
               <Flame color={INK} size={16} lit={app.streak > 0} />
               <Text style={styles.streakText}>{app.streak}</Text>
             </View>
@@ -147,7 +174,10 @@ export default function TodayScreen() {
                 {app.mode === 'live' ? '● Live with the world' : '○ Demo mode · on this device'}
               </Text>
 
-              <View style={{ marginTop: Space.xl }}>
+              <View style={{ marginTop: Space.xl, gap: Space.md }}>
+                {app.freezeUsedOn === day && (
+                  <KipSays mood="wow">You missed yesterday, but a streak freeze kept your streak alive. Earn another every 7 days.</KipSays>
+                )}
                 <KipSays mood={learned ? 'happy' : 'idle'}>{kipLine}</KipSays>
               </View>
 
@@ -183,13 +213,39 @@ export default function TodayScreen() {
                               size={26}
                               onChange={(r) => {
                                 app.rememberRating(day, r);
-                                setTimeout(() => router.navigate({ pathname: '/community', params: { tab: 'review' } }), 300);
+                                setRated(true);
                               }}
                             />
                           </View>
+                          {rated && (
+                            <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.rateRow, { borderTopColor: INK }]}>
+                              <Text variant="caption" tone="ink" style={{ flex: 1 }}>
+                                Thanks! Tell the room why?
+                              </Text>
+                              <Button
+                                label="Write a review"
+                                compact
+                                variant="secondary"
+                                onPress={() => router.navigate({ pathname: '/community', params: { tab: 'review' } })}
+                              />
+                            </Animated.View>
+                          )}
+                          <View style={[styles.rateRow, { borderTopColor: INK }]}>
+                            <Text variant="caption" tone="ink" style={{ flex: 1 }}>
+                              {shared ?? 'Tell a friend what you learned.'}
+                            </Text>
+                            <Button label="Share" icon="share-outline" compact variant="secondary" onPress={shareResult} />
+                          </View>
                         </Animated.View>
-                      ) : (
+                      ) : quizDone ? (
                         <HoldButton label="Hold to mark as learned" color={cat.tint} onComplete={complete} />
+                      ) : (
+                        <View style={[styles.locked, { borderColor: c.border }]}>
+                          <KipSays mood="think" size={48}>
+                            Finish the quiz first. It’s only {lesson.quiz.length} questions, then you can mark today as learned.
+                          </KipSays>
+                          <Button label="Go to the quiz" icon="arrow-up" compact variant="secondary" onPress={() => jumpTo(4)} />
+                        </View>
                       )}
                       <Button
                         label="Join the discussion"
@@ -207,7 +263,7 @@ export default function TodayScreen() {
       </Animated.ScrollView>
 
       {revealed && (
-        <Animated.View style={[styles.sticky, { paddingTop: insets.top + 6, backgroundColor: c.surface, borderBottomColor: c.line, pointerEvents: 'none' }, headerStyle]}>
+        <Animated.View style={[styles.sticky, { paddingTop: insets.top + 6, backgroundColor: c.surface, borderBottomColor: c.line }, headerStyle]}>
           <View style={styles.stickyInner}>
             <View style={styles.stickyRow}>
               <View style={[styles.stickyIcon, { backgroundColor: cat.tint, borderColor: c.line }]}>
@@ -219,7 +275,7 @@ export default function TodayScreen() {
             </View>
             <View style={styles.segments}>
               {CHAPTERS.map((name, i) => (
-                <Segment key={name} i={i} name={name} ys={ys} top={chaptersTop} scrollY={scrollY} viewport={height} color={cat.tint} />
+                <Segment key={name} i={i} name={name} ys={ys} top={chaptersTop} scrollY={scrollY} viewport={height} color={cat.tint} onPress={() => jumpTo(i)} />
               ))}
             </View>
           </View>
@@ -239,7 +295,9 @@ function Segment({
   scrollY,
   viewport,
   color,
+  onPress,
 }: {
+  onPress: () => void;
   i: number;
   name: string;
   ys: SharedValue<number[]>;
@@ -257,14 +315,14 @@ function Segment({
     return { width: `${k * 100}%` };
   });
   return (
-    <View style={styles.segWrap}>
+    <Pressable style={styles.segWrap} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Jump to ${name}`} hitSlop={{ top: 8, bottom: 8 }}>
       <View style={[styles.seg, { borderColor: c.line }]}>
         <Animated.View style={[styles.segFill, { backgroundColor: color }, fill]} />
       </View>
       <Text style={[styles.segLabel, { color: c.textSecondary }]} numberOfLines={1}>
         {name}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -287,6 +345,7 @@ function Countdown() {
       <Ionicons name="hourglass-outline" size={13} color={INK} />
       <Text style={styles.countLabel}>Next page in</Text>
       <RollingText text={formatCountdown(msUntilNextSpark(now))} height={16} style={styles.countText} />
+      <Text style={styles.countLabel}>· {releaseTimeLocal()} your time</Text>
     </View>
   );
 }
@@ -302,6 +361,7 @@ const styles = StyleSheet.create({
     marginTop: Space.lg,
     alignSelf: 'flex-start',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
     borderWidth: Stroke.line,
@@ -320,6 +380,7 @@ const styles = StyleSheet.create({
   stamp: { borderWidth: 2.5, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 4, transform: [{ rotate: '-6deg' }] },
   stampText: { fontFamily: Fonts.display, fontSize: 24, lineHeight: 26, color: INK, textTransform: 'uppercase', letterSpacing: 1 },
   rateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: Stroke.line, paddingTop: Space.md },
+  locked: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.md, padding: Space.md, gap: Space.md },
   rateLabel: { fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', color: INK },
   sticky: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 10, borderBottomWidth: Stroke.bold },
   stickyInner: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', paddingHorizontal: Space.xl, gap: 8 },

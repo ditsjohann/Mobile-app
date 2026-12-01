@@ -58,7 +58,7 @@ export default function CommunityScreen() {
               <Text variant="overline" tone="ink" style={{ opacity: 0.7 }}>
                 Room · {cat.label}
               </Text>
-              <Text variant="title" tone="ink" numberOfLines={1} style={{ fontSize: 22, lineHeight: 24 }}>
+              <Text variant="title" tone="ink" numberOfLines={2} style={{ fontSize: 22, lineHeight: 24 }}>
                 {lesson.title}
               </Text>
             </View>
@@ -108,7 +108,7 @@ export default function CommunityScreen() {
             keyboardShouldPersistTaps="handled"
             renderItem={({ item, index }) => (
               <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 50).springify().damping(16)} layout={LinearTransition.springify()}>
-                <PostItem post={item} isMine={item.authorId === app.userId} onLike={() => toggleLike(item)} />
+                <PostItem post={item} isMine={item.authorId === app.userId} myName={app.name} onLike={() => toggleLike(item)} />
               </Animated.View>
             )}
             ListHeaderComponent={

@@ -12,6 +12,7 @@ import Animated, {
 
 import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
+import { play } from '@/lib/sound';
 import { Button } from '../button';
 import { Kip } from '../mascot';
 import { Text } from '../text';
@@ -72,9 +73,12 @@ export function TimerActivity({
       }
       if (nextRound > rounds) {
         setStatus('done');
+        play('success');
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         return;
       }
+      // An audible cue, so you can follow along with your eyes closed.
+      play('chime', 0.7);
       if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       const dur = phases[nextPhase].seconds * 1000;
       end.current = Date.now() + dur;
@@ -92,6 +96,7 @@ export function TimerActivity({
     end.current = Date.now() + remaining.current;
     side.set(phase % 4);
     startAnim(remaining.current, total);
+    play('chime', 0.7);
     setStatus('running');
   };
   const pause = () => {

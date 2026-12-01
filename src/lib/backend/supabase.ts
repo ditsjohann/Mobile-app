@@ -82,6 +82,12 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       if (error) throw error;
     },
 
+    async rename(name) {
+      if (!userId || !name.trim()) return;
+      const { error } = await db.from('posts').update({ author_name: name }).eq('author_id', userId);
+      if (error) throw error;
+    },
+
     async toggleLike(post) {
       const { error } = post.likedByMe
         ? await db.from('post_likes').delete().match({ post_id: post.id, user_id: userId })

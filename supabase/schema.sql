@@ -72,6 +72,21 @@ create policy "completions readable" on public.completions for select using (tru
 create policy "post own, today only" on public.posts for insert
   with check (author_id = auth.uid() and day = (now() at time zone 'utc')::date and likes = 0);
 create policy "delete own posts" on public.posts for delete using (author_id = auth.uid());
+-- Lets people rename themselves on their own posts (the trigger below allows only that column).
+create policy "rename own posts" on public.posts for update using (author_id = auth.uid()) with check (author_id = auth.uid());
+
+create or replace function public.only_rename() returns trigger
+language plpgsql as $$
+begin
+  if (new.body, new.rating, new.kind, new.day, new.lesson_id, new.author_id, new.likes)
+     is distinct from (old.body, old.rating, old.kind, old.day, old.lesson_id, old.author_id, old.likes)
+     and current_user = 'authenticated' then
+    raise exception 'only author_name can be changed';
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_only_rename on public.posts;
+create trigger posts_only_rename before update on public.posts for each row execute function public.only_rename();
 
 create policy "like as self"   on public.post_likes for insert with check (user_id = auth.uid());
 create policy "unlike as self" on public.post_likes for delete using (user_id = auth.uid());

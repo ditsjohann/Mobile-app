@@ -52,7 +52,7 @@ export const PAPER = '#FFFFFF';
 export const Space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 } as const;
 export const Radius = { sm: 2, md: 3, lg: 4, xl: 6, pill: 999 } as const;
 export const Stroke = { hair: 1, line: 1.5, bold: 2 } as const;
-export const MaxWidth = 640;
+export const MaxWidth = 720;
 
 export const Fonts = {
   display: 'BigShouldersDisplay_900Black',
@@ -86,7 +86,7 @@ export const Categories: Record<CategoryId, { label: string; icon: IconName; tin
   movement: { label: 'Movement', icon: 'body', tint: '#46DB9C', blurb: 'Strength, mobility, posture' },
   dance: { label: 'Dance', icon: 'musical-notes', tint: '#FF94C8', blurb: 'Steps you can use tonight' },
   science: { label: 'Science', icon: 'flask', tint: '#62B9FF', blurb: 'How the world actually works' },
-  mind: { label: 'Mind', icon: 'leaf', tint: '#B2DD6E', blurb: 'Calm, focus, wellbeing' },
+  mind: { label: 'Mind', icon: 'leaf', tint: '#AEBBD0', blurb: 'Calm, focus, wellbeing' },
   language: { label: 'Language', icon: 'chatbubbles', tint: '#FFB443', blurb: 'Words, signs, alphabets' },
   food: { label: 'Food', icon: 'restaurant', tint: '#FF7070', blurb: 'Kitchen skills and food science' },
 };

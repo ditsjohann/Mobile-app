@@ -6,6 +6,7 @@ import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withT
 
 import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
+import { play } from '@/lib/sound';
 import { Kip } from '../mascot';
 import { Text } from '../text';
 import { ActivityFrame } from './frame';
@@ -61,6 +62,7 @@ function Question({ q, answers, hint, color, onSolved }: { q: string; answers: s
   const check = () => {
     if (!value.trim() || state === 'right') return;
     const ok = answers.some((a) => norm(a) === norm(value));
+    play(ok ? 'pop' : 'wrong', 0.7);
     if (Platform.OS !== 'web')
       Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
     if (ok) {

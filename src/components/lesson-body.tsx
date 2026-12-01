@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, ZoomIn } from 'react-native-reanimated';
 
 import { Categories, Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import type { Lesson } from '@/data/types';
 import { useColors } from '@/hooks/use-colors';
+import { SOURCES } from '@/data/sources';
 import { ActivityView } from './activities';
+import { LessonFigure } from './figures';
 import { Chapter } from './chapter';
 import { Quiz } from './quiz';
 import { Text } from './text';
@@ -58,6 +60,7 @@ export function LessonChapters({
             {p}
           </Text>
         ))}
+        <LessonFigure lessonId={lesson.id} color={color} />
         {lesson.steps && <Steps key={lesson.id} steps={lesson.steps} color={color} />}
       </Chapter>
 
@@ -92,6 +95,29 @@ export function LessonChapters({
       <Chapter n={6} title="Your challenge" color={color} onLayoutY={(y) => onChapterY?.(5, y)}>
         <Text style={[styles.challenge, { color: c.text }]}>{lesson.challenge}</Text>
         {finale}
+        {SOURCES[lesson.id] && (
+          <View style={[styles.sources, { borderTopColor: c.border }]}>
+            <Text variant="overline" tone="textSecondary">
+              Sources & further reading
+            </Text>
+            {SOURCES[lesson.id].map((s) => (
+              <Pressable
+                key={s.url}
+                accessibilityRole="link"
+                accessibilityLabel={`${s.label}, opens Wikipedia`}
+                onPress={() => Linking.openURL(s.url).catch(() => {})}
+                style={({ pressed }) => [styles.source, { opacity: pressed ? 0.6 : 1 }]}>
+                <Ionicons name="book-outline" size={15} color={c.text} />
+                <Text variant="label" style={{ textDecorationLine: 'underline', flex: 1 }}>
+                  {s.label}
+                </Text>
+                <Text variant="mono" tone="textMuted">
+                  Wikipedia ↗
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </Chapter>
     </View>
   );
@@ -173,4 +199,6 @@ const styles = StyleSheet.create({
   check: { width: 26, height: 26, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   stepNum: { fontFamily: Fonts.monoBold, fontSize: 12 },
   challenge: { fontFamily: Fonts.display, fontSize: 34, lineHeight: 35, textTransform: 'uppercase' },
+  sources: { borderTopWidth: 1, paddingTop: Space.lg, marginTop: Space.lg, gap: Space.sm },
+  source: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: 4 },
 });

@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeInDown, SlideInRight } from 'react-native-reanima
 import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import type { QuizQuestion } from '@/data/types';
 import { useColors } from '@/hooks/use-colors';
+import { play } from '@/lib/sound';
 import { Button } from './button';
 import { Bubble, Kip } from './mascot';
 import { Text } from './text';
@@ -34,6 +35,7 @@ export function Quiz({
   const choose = (o: number) => {
     if (pick !== undefined) return;
     const ok = o === q.answer;
+    play(ok ? 'pop' : 'wrong', 0.8);
     if (Platform.OS !== 'web')
       Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
     setPicks((p) => [...p, o]);

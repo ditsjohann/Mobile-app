@@ -1,9 +1,9 @@
 import { DeviceMotion } from 'expo-sensors';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 
 import { useColors } from '@/hooks/use-colors';
-import { Platform, StyleSheet, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { PanResponder, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -27,7 +27,6 @@ export function TiltCard({ children, radius = 3, offset = 6, style }: { children
   const mx = useSharedValue(0); // motion
   const my = useSharedValue(0);
   const idle = useSharedValue(0);
-  const start = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     idle.value = withRepeat(withTiming(1, { duration: 5000, easing: Easing.inOut(Easing.sin) }), -1, true);
@@ -59,19 +58,26 @@ export function TiltCard({ children, radius = 3, offset = 6, style }: { children
     };
   }, [mx, my]);
 
-  const onStart = (e: GestureResponderEvent) => {
-    start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-  };
-  const onMove = (e: GestureResponderEvent) => {
-    const dx = e.nativeEvent.pageX - start.current.x;
-    const dy = e.nativeEvent.pageY - start.current.y;
-    ry.value = withSpring(clamp(dx / 5, -16, 16), { damping: 14 });
-    rx.value = withSpring(clamp(-dy / 12, -8, 8), { damping: 14 });
-  };
-  const onEnd = () => {
-    rx.value = withSpring(0, { damping: 6, stiffness: 120 });
-    ry.value = withSpring(0, { damping: 6, stiffness: 120 });
-  };
+  // Sideways drags (finger or mouse) tilt the card; vertical drags still scroll the page.
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+        onPanResponderMove: (_, g) => {
+          ry.set(withSpring(clamp(g.dx / 5, -16, 16), { damping: 14 }));
+          rx.set(withSpring(clamp(-g.dy / 12, -8, 8), { damping: 14 }));
+        },
+        onPanResponderRelease: () => {
+          rx.set(withSpring(0, { damping: 6, stiffness: 120 }));
+          ry.set(withSpring(0, { damping: 6, stiffness: 120 }));
+        },
+        onPanResponderTerminate: () => {
+          rx.set(withSpring(0));
+          ry.set(withSpring(0));
+        },
+      }),
+    [rx, ry],
+  );
 
   const card = useAnimatedStyle(() => {
     const y = ry.value + mx.value + (idle.value - 0.5) * 5;
@@ -88,10 +94,7 @@ export function TiltCard({ children, radius = 3, offset = 6, style }: { children
 
   return (
     <Animated.View
-      onTouchStart={onStart}
-      onTouchMove={onMove}
-      onTouchEnd={onEnd}
-      onTouchCancel={onEnd}
+      {...pan.panHandlers}
       style={[{ borderRadius: radius, marginRight: offset, marginBottom: offset }, card, style]}>
       <View style={{ position: 'absolute', top: offset, left: offset, right: -offset, bottom: -offset, borderRadius: radius, backgroundColor: c.line }} />
       {children}
