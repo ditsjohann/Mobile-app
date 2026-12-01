@@ -1,0 +1,561 @@
+import type { CategoryId } from '@/constants/theme';
+
+export interface Lesson {
+  id: string;
+  category: CategoryId;
+  title: string;
+  hook: string;
+  minutes: number;
+  summary: string;
+  steps: string[];
+  fact: string;
+  challenge: string;
+}
+
+/**
+ * The curated catalog. Every day, everyone on Earth gets the same entry
+ * (see src/lib/daily.ts). Order here doesn't matter: the daily picker
+ * shuffles deterministically so nothing repeats until the catalog is exhausted.
+ */
+export const LESSONS: Lesson[] = [
+  {
+    id: 'bowline-knot',
+    category: 'skill',
+    title: 'Tie a bowline knot',
+    hook: 'The “king of knots” makes a loop that won’t slip — and still unties easily.',
+    minutes: 5,
+    summary:
+      'A bowline forms a fixed loop at the end of a rope. Sailors, climbers and campers love it because it holds firm under load but never jams, so you can untie it even after it has carried weight.',
+    steps: [
+      'Make a small overhand loop in the standing part of the rope — this is the “rabbit hole”.',
+      'Pass the working end up through the loop from underneath: the rabbit comes out of the hole.',
+      'Take the end around behind the standing part: the rabbit runs around the tree.',
+      'Bring the end back down through the small loop: the rabbit goes back into the hole.',
+      'Hold the end and the loop side together and pull the standing part to tighten.',
+    ],
+    fact: 'The bowline has been used at sea for centuries to tie a line to a ring or post — the loop size stays fixed no matter how hard it is pulled.',
+    challenge: 'Tie it five times without looking at the steps, then try it around your own waist.',
+  },
+  {
+    id: 'rosetta-stone',
+    category: 'history',
+    title: 'The Rosetta Stone',
+    hook: 'One slab of rock unlocked 3,000 years of Egyptian writing.',
+    minutes: 4,
+    summary:
+      'The Rosetta Stone carries a decree issued in 196 BC for King Ptolemy V, written three times: in hieroglyphs, in Demotic script and in ancient Greek. Because scholars could read the Greek, the stone became the key to deciphering hieroglyphs.',
+    steps: [
+      '1799: French soldiers find the stone near the town of Rashid (Rosetta) in the Nile Delta.',
+      'The same text appears in three scripts — a ready-made translation.',
+      'Thomas Young makes early progress, identifying royal names inside oval “cartouches”.',
+      '1822: Jean-François Champollion announces that hieroglyphs combine sound signs and meaning signs.',
+      'Suddenly, temple walls, tombs and papyri across Egypt could be read again.',
+    ],
+    fact: 'The stone has been on display in the British Museum since 1802 and is one of its most visited objects.',
+    challenge: 'Look up how your first name might be written in hieroglyphs and sketch it in a cartouche.',
+  },
+  {
+    id: 'blind-contour',
+    category: 'creativity',
+    title: 'Blind contour drawing',
+    hook: 'Draw without looking at the paper — and finally learn to see.',
+    minutes: 10,
+    summary:
+      'In blind contour drawing you keep your eyes on the subject and never glance at the page. The result looks wobbly, but it trains your hand and eye to work together and breaks the habit of drawing what you think something looks like.',
+    steps: [
+      'Pick a subject with interesting edges: your hand, a plant, a shoe.',
+      'Put your pen on the paper and fix your eyes on one point of the subject’s outline.',
+      'Move your eyes slowly along the edge, and let the pen follow at the same speed.',
+      'Don’t lift the pen and don’t peek. Go slower than feels natural.',
+      'After 3–5 minutes, look. Celebrate the weirdness.',
+    ],
+    fact: 'The exercise was popularized by art teacher Kimon Nicolaïdes in his 1941 book “The Natural Way to Draw”.',
+    challenge: 'Do three blind contours of your non-dominant hand, each one slower than the last.',
+  },
+  {
+    id: 'bodyweight-squat',
+    category: 'movement',
+    title: 'The perfect bodyweight squat',
+    hook: 'The movement you use every time you sit down — done right.',
+    minutes: 6,
+    summary:
+      'A good squat keeps your weight over your mid-foot, your chest proud and your knees tracking over your toes. Practicing it builds leg strength and keeps hips and ankles mobile.',
+    steps: [
+      'Stand with feet about shoulder-width apart, toes turned out slightly.',
+      'Brace your core and push your hips back as if reaching for a chair.',
+      'Bend your knees, letting them travel in line with your toes.',
+      'Lower until your thighs are about parallel to the floor, heels staying down.',
+      'Drive through your whole foot to stand back up, squeezing your glutes at the top.',
+    ],
+    fact: 'Many people around the world rest in a deep squat instead of sitting on chairs, which helps maintain hip and ankle mobility.',
+    challenge: 'Do 3 sets of 10 slow squats: three seconds down, one second up.',
+  },
+  {
+    id: 'salsa-basic',
+    category: 'dance',
+    title: 'The salsa basic step',
+    hook: 'Six steps, eight counts, endless dance floors.',
+    minutes: 8,
+    summary:
+      'Salsa “On1” is danced over eight beats: you step on 1-2-3, pause on 4, step on 5-6-7 and pause on 8. Master this forward-and-back basic and you can join almost any salsa social.',
+    steps: [
+      'Count 1: step forward with your left foot.',
+      'Count 2: shift your weight back onto your right foot (it stays in place).',
+      'Count 3: bring your left foot back next to your right. Pause on 4.',
+      'Count 5: step back with your right foot. Count 6: shift weight onto your left.',
+      'Count 7: bring your right foot back to center. Pause on 8 — then repeat.',
+    ],
+    fact: 'Salsa grew out of Cuban son and other Afro-Caribbean styles, and took its modern shape in 1960s–70s New York.',
+    challenge: 'Put on any salsa track and do the basic for one full song without stopping.',
+  },
+  {
+    id: 'blue-sky',
+    category: 'science',
+    title: 'Why the sky is blue',
+    hook: 'Sunlight is every color at once. So why do we only see blue?',
+    minutes: 4,
+    summary:
+      'Air molecules scatter short wavelengths of light far more strongly than long ones — an effect called Rayleigh scattering. Blue light gets bounced all around the sky, so it reaches your eyes from every direction.',
+    steps: [
+      'White sunlight contains all colors, from red (long waves) to violet (short waves).',
+      'Scattering by tiny molecules grows steeply as wavelength shrinks — roughly with 1/λ⁴.',
+      'So blue light scatters several times more than red light.',
+      'Violet scatters even more, but sunlight has less of it and our eyes are less sensitive to it.',
+      'At sunset light crosses more air, the blue is scattered away, and reds and oranges remain.',
+    ],
+    fact: 'On Mars, fine dust makes the daytime sky look butterscotch — and its sunsets look bluish.',
+    challenge: 'Watch the sky today at noon and at sunset. Note how the color near the horizon changes.',
+  },
+  {
+    id: 'box-breathing',
+    category: 'mind',
+    title: 'Box breathing',
+    hook: 'A four-sided breath that calms you down in about a minute.',
+    minutes: 3,
+    summary:
+      'Box breathing is a simple paced-breathing technique: inhale, hold, exhale and hold again, each for the same count. Slowing your breath this way helps settle your nervous system before stressful moments.',
+    steps: [
+      'Sit upright and breathe out completely.',
+      'Inhale through your nose for a count of 4.',
+      'Hold your breath for 4.',
+      'Exhale slowly through your mouth for 4.',
+      'Hold empty for 4. Repeat the square 4–6 times.',
+    ],
+    fact: 'Slow breathing of around six breaths per minute is linked with increased heart-rate variability, a marker of a relaxed state.',
+    challenge: 'Use one round of box breathing before your next meeting, call or hard task today.',
+  },
+  {
+    id: 'thank-you-five',
+    category: 'language',
+    title: '“Thank you” in five languages',
+    hook: 'The most useful phrase in any language — five times over.',
+    minutes: 5,
+    summary:
+      'Gratitude opens doors everywhere. Learn to say thank you in five widely spoken languages, with a quick pronunciation guide for each.',
+    steps: [
+      'Spanish — gracias (GRAH-see-ahs).',
+      'Japanese — arigatō gozaimasu (ah-ree-GAH-toh go-ZAI-mas), the polite form.',
+      'Swahili — asante (ah-SAHN-teh). Add “sana” for “thank you very much”.',
+      'Korean — gamsahamnida (gahm-sah-hahm-NEE-dah).',
+      'Hindi — dhanyavaad (DHUN-yuh-vaad).',
+    ],
+    fact: 'Swahili is a lingua franca across East Africa, used by tens of millions of people as a first or second language.',
+    challenge: 'Thank three people today, each in a different one of these languages.',
+  },
+  {
+    id: 'perfect-rice',
+    category: 'food',
+    title: 'Fluffy stovetop rice',
+    hook: 'No rice cooker needed — just a lid and patience.',
+    minutes: 6,
+    summary:
+      'The absorption method cooks long-grain white rice in exactly the water it needs. Rinsing removes surface starch, and resting off the heat lets the grains finish steaming so they separate beautifully.',
+    steps: [
+      'Rinse 1 cup of long-grain rice in cold water until it runs almost clear.',
+      'Add the rice, 1½ cups of water and a pinch of salt to a pot with a tight lid.',
+      'Bring to a boil, then turn the heat to the lowest setting and cover.',
+      'Cook for 15 minutes without lifting the lid.',
+      'Take it off the heat, keep covered for 10 minutes, then fluff with a fork.',
+    ],
+    fact: 'Rice is a staple food for more than half of the world’s population.',
+    challenge: 'Cook a pot tonight and note your stove’s perfect timing for next time.',
+  },
+  {
+    id: 'memory-palace',
+    category: 'skill',
+    title: 'Build a memory palace',
+    hook: 'The 2,500-year-old trick memory champions still use.',
+    minutes: 10,
+    summary:
+      'The method of loci links things you want to remember to vivid images placed along a route you already know well, like your home. To recall them, you simply walk the route in your mind.',
+    steps: [
+      'Choose a familiar place and a fixed route: front door, hallway, kitchen, couch, window.',
+      'Take the first item to remember and turn it into an absurd, vivid image.',
+      'Place that image at the first spot on the route. Make it loud, funny or gross.',
+      'Continue placing one image per location.',
+      'Walk the route mentally and “see” each image to recall the list in order.',
+    ],
+    fact: 'Legend credits the Greek poet Simonides of Ceos with inventing the method after identifying banquet guests by where they had been seated.',
+    challenge: 'Memorize a 10-item shopping list with your palace, then recall it tonight.',
+  },
+  {
+    id: 'first-flight',
+    category: 'history',
+    title: 'The first powered flight',
+    hook: '12 seconds over a beach that changed the world.',
+    minutes: 4,
+    summary:
+      'On December 17, 1903, Orville and Wilbur Wright made the first sustained, controlled, powered airplane flights near Kitty Hawk, North Carolina. The first lasted 12 seconds and covered 120 feet.',
+    steps: [
+      'The brothers ran a bicycle shop in Dayton, Ohio, and funded their experiments with it.',
+      'They built their own wind tunnel to test hundreds of wing shapes.',
+      'Their key insight: “wing warping” to control roll, so a pilot could steer and balance.',
+      'Orville flew first; they made four flights that day, taking turns.',
+      'The longest, by Wilbur, covered 852 feet in 59 seconds.',
+    ],
+    fact: 'A piece of the 1903 Wright Flyer’s fabric traveled to the Moon with Apollo 11 and later to Mars aboard the Ingenuity helicopter.',
+    challenge: 'Fold a paper plane and experiment: how does bending the rear edges change its flight?',
+  },
+  {
+    id: 'six-word-story',
+    category: 'creativity',
+    title: 'Write a six-word story',
+    hook: 'A whole story. Six words. Go.',
+    minutes: 5,
+    summary:
+      'Six-word stories force you to cut everything but the essential. The best ones imply a before and an after, letting the reader fill in the rest.',
+    steps: [
+      'Pick a moment of change: a loss, a surprise, a decision.',
+      'Write the story long-form in one or two sentences.',
+      'Cut every word that isn’t carrying weight.',
+      'Look for a twist or tension between the first and last words.',
+      'Read it aloud. If it lands, you’re done.',
+    ],
+    fact: '“For sale: baby shoes, never worn” is often attributed to Hemingway, but there’s no evidence he wrote it.',
+    challenge: 'Write three six-word stories and share your favorite in today’s discussion.',
+  },
+  {
+    id: 'plank',
+    category: 'movement',
+    title: 'A plank that actually works',
+    hook: 'Stop sagging. Start bracing.',
+    minutes: 5,
+    summary:
+      'A strong plank is about full-body tension, not just holding still. Done well, 20 seconds can be harder — and more useful — than two sloppy minutes.',
+    steps: [
+      'Set your forearms under your shoulders, hands relaxed or loosely clasped.',
+      'Step your feet back so your body forms a straight line from head to heels.',
+      'Tuck your pelvis slightly and squeeze your glutes.',
+      'Pull your elbows toward your toes (they won’t move) to fire your abs.',
+      'Breathe steadily. Stop when your hips begin to sag.',
+    ],
+    fact: 'Your core muscles’ main job is often to resist movement — keeping your spine stable while your limbs do the work.',
+    challenge: 'Do 3 rounds of a 20-second “max tension” plank with 40 seconds rest.',
+  },
+  {
+    id: 'moonwalk',
+    category: 'dance',
+    title: 'The moonwalk',
+    hook: 'Walk forward. Move backward. Blow minds.',
+    minutes: 10,
+    summary:
+      'The moonwalk (or backslide) creates the illusion of walking forward while gliding back. Michael Jackson made it famous during a 1983 TV performance of “Billie Jean”, though the step existed long before.',
+    steps: [
+      'Wear socks on a smooth floor. Stand with one foot flat and the other up on its toes.',
+      'Slide the flat foot straight back past the raised foot — keep it on the floor.',
+      'As it passes, snap the sliding foot’s heel up and drop the other heel flat.',
+      'Now slide the newly flat foot back. Keep alternating.',
+      'Keep your upper body still and relaxed — that’s what sells the illusion.',
+    ],
+    fact: 'Similar backsliding steps were performed by tap dancers and mime artists decades before the 1980s.',
+    challenge: 'Get 8 smooth slides in a row, then try it to music.',
+  },
+  {
+    id: 'ice-floats',
+    category: 'science',
+    title: 'Why ice floats',
+    hook: 'Most solids sink in their own liquid. Water broke the rules.',
+    minutes: 4,
+    summary:
+      'When water freezes, hydrogen bonds lock its molecules into an open hexagonal lattice. That structure takes up more space than liquid water, so ice is about 9% less dense — and it floats.',
+    steps: [
+      'Water molecules are V-shaped and form hydrogen bonds with their neighbors.',
+      'In liquid water, these bonds constantly break and re-form, so molecules pack closely.',
+      'Liquid water is densest at about 4 °C.',
+      'Below freezing, bonds lock into a spacious hexagonal crystal.',
+      'Less dense ice floats, insulating lakes so life survives the winter underneath.',
+    ],
+    fact: 'The six-fold symmetry of snowflakes comes from that same hexagonal ice lattice.',
+    challenge: 'Freeze a full, sealed plastic bottle of water and see how much it expands.',
+  },
+  {
+    id: 'grounding-54321',
+    category: 'mind',
+    title: 'The 5-4-3-2-1 grounding technique',
+    hook: 'Use your five senses to pull your mind back to now.',
+    minutes: 3,
+    summary:
+      'When your thoughts spiral, this exercise anchors you in the present by deliberately noticing your surroundings through each sense, counting down from five.',
+    steps: [
+      'Notice 5 things you can see.',
+      'Notice 4 things you can feel — your feet on the floor, fabric on your skin.',
+      'Notice 3 things you can hear.',
+      'Notice 2 things you can smell.',
+      'Notice 1 thing you can taste.',
+    ],
+    fact: 'Grounding techniques like this one are widely taught as simple tools for managing anxiety in the moment.',
+    challenge: 'Try it once right now, and once later today when you feel rushed.',
+  },
+  {
+    id: 'nato-alphabet',
+    category: 'language',
+    title: 'The NATO phonetic alphabet',
+    hook: 'Spell anything clearly — even over a terrible phone line.',
+    minutes: 8,
+    summary:
+      'The spelling alphabet used by pilots, militaries and call centers assigns a distinct code word to every letter so “B” is never mistaken for “D” or “P”.',
+    steps: [
+      'Alfa, Bravo, Charlie, Delta, Echo, Foxtrot, Golf.',
+      'Hotel, India, Juliett, Kilo, Lima, Mike.',
+      'November, Oscar, Papa, Quebec, Romeo, Sierra.',
+      'Tango, Uniform, Victor, Whiskey, X-ray, Yankee, Zulu.',
+      'Practice by spelling your full name out loud.',
+    ],
+    fact: '“Alfa” and “Juliett” are spelled that way on purpose, so speakers of other languages pronounce them correctly.',
+    challenge: 'Spell your name, your street and a friend’s name without looking.',
+  },
+  {
+    id: 'juggling',
+    category: 'skill',
+    title: 'Juggle three balls',
+    hook: 'It’s just one throw, repeated. Really.',
+    minutes: 15,
+    summary:
+      'The three-ball cascade is built from a single throw: an arc from one hand to the other, peaking at about eye level. Learn it in stages and your brain does the rest.',
+    steps: [
+      'One ball: toss it from hand to hand in an arc peaking just above eye level.',
+      'Two balls: throw ball 1; when it peaks, throw ball 2 underneath. Catch both.',
+      'Practice two balls starting with each hand until it feels automatic.',
+      'Three balls: hold two in your dominant hand. Throw, and whenever a ball peaks, throw the next.',
+      'Stand facing a wall or bed so drops don’t roll away.',
+    ],
+    fact: 'Scientists have found that learning to juggle is linked to measurable changes in brain areas that process visual motion.',
+    challenge: 'Get 10 clean catches in a row with three balls (rolled-up socks work).',
+  },
+  {
+    id: 'printing-press',
+    category: 'history',
+    title: 'Gutenberg’s printing press',
+    hook: 'The machine that turned ideas into an avalanche.',
+    minutes: 5,
+    summary:
+      'Around 1440 in Mainz, Johannes Gutenberg developed printing with movable metal type, oil-based ink and a modified screw press. Books became faster and cheaper to make, and information spread like never before.',
+    steps: [
+      'Before, most books in Europe were copied by hand — slow and expensive.',
+      'Gutenberg cast individual letters in metal that could be rearranged and reused.',
+      'He paired them with a sticky oil-based ink and a press adapted from wine making.',
+      'His famous Bible was printed around 1455.',
+      'Within decades, presses were running in hundreds of European towns.',
+    ],
+    fact: 'Fewer than 50 copies of the Gutenberg Bible are known to survive today.',
+    challenge: 'Find the oldest printed thing you own and look up where and how it was made.',
+  },
+  {
+    id: 'complementary-colors',
+    category: 'creativity',
+    title: 'Complementary colors',
+    hook: 'Why orange makes blue look bluer.',
+    minutes: 5,
+    summary:
+      'Complementary colors sit opposite each other on the color wheel. Placed side by side, they create maximum contrast and make each other look more vivid — a trick used in painting, design and film.',
+    steps: [
+      'The classic artist’s pairs: red ↔ green, blue ↔ orange, yellow ↔ purple.',
+      'Side by side, they vibrate with contrast — great for focal points.',
+      'Mixed together, they neutralize into browns and grays.',
+      'Use one as the main color and its complement as a small accent.',
+      'Movie posters often use teal and orange for exactly this reason.',
+    ],
+    fact: 'Stare at a red square for 30 seconds, then look at white: you’ll see a greenish afterimage.',
+    challenge: 'Photograph three complementary pairs you find in the wild today.',
+  },
+  {
+    id: 'chin-tucks',
+    category: 'movement',
+    title: 'Chin tucks for tech neck',
+    hook: 'Undo hours of screen posture in 60 seconds.',
+    minutes: 3,
+    summary:
+      'Looking down at screens pushes your head forward, loading your neck. Chin tucks strengthen the deep neck flexors that pull your head back over your shoulders.',
+    steps: [
+      'Sit or stand tall, looking straight ahead.',
+      'Gently glide your head straight back, as if making a double chin.',
+      'Keep your eyes level — don’t nod up or down.',
+      'Hold for 3–5 seconds, feeling a stretch at the base of the skull.',
+      'Relax and repeat 10 times.',
+    ],
+    fact: 'An average adult head weighs roughly 5 kg (about 11 lb) — about as much as a bowling ball.',
+    challenge: 'Set a reminder and do 10 chin tucks every two hours today.',
+  },
+  {
+    id: 'fibonacci-nature',
+    category: 'science',
+    title: 'Fibonacci in nature',
+    hook: '1, 1, 2, 3, 5, 8… and the spirals in a sunflower.',
+    minutes: 5,
+    summary:
+      'In the Fibonacci sequence each number is the sum of the two before it. Many plants grow new seeds or leaves at a constant angle of about 137.5°, which produces spirals whose counts are often consecutive Fibonacci numbers.',
+    steps: [
+      'Start with 1 and 1. Add the last two numbers: 2, 3, 5, 8, 13, 21, 34, 55…',
+      'Ratios of neighbors approach about 1.618 — the golden ratio.',
+      'Plants that add each new seed at ~137.5° (the “golden angle”) pack them efficiently.',
+      'That packing creates visible spirals in two directions.',
+      'Count them on a sunflower or pinecone: you’ll often find pairs like 34 and 55.',
+    ],
+    fact: 'Leonardo of Pisa (Fibonacci) introduced the sequence to Europe in his 1202 book “Liber Abaci”, using a puzzle about breeding rabbits.',
+    challenge: 'Find a pinecone, pineapple or succulent and count its spirals.',
+  },
+  {
+    id: 'grapevine',
+    category: 'dance',
+    title: 'The grapevine step',
+    hook: 'The line-dance classic you’ll use at every wedding.',
+    minutes: 5,
+    summary:
+      'The grapevine travels sideways over four counts by crossing one foot behind the other. It appears in line dances, aerobics and party dances all over the world.',
+    steps: [
+      'Count 1: step to the right with your right foot.',
+      'Count 2: cross your left foot behind your right.',
+      'Count 3: step to the right again with your right foot.',
+      'Count 4: bring your left foot next to your right and tap (or clap!).',
+      'Reverse it to the left, starting with your left foot.',
+    ],
+    fact: 'Many dance styles from Greek folk dance to modern line dancing use variations of this crossing step.',
+    challenge: 'Do 4 grapevines right and 4 left to a song with a strong beat.',
+  },
+  {
+    id: 'claw-grip',
+    category: 'food',
+    title: 'Dice an onion like a chef',
+    hook: 'Faster, safer, fewer tears.',
+    minutes: 7,
+    summary:
+      'The “claw grip” keeps your fingertips tucked away from the blade. Combined with a few smart cuts, you can dice an onion evenly in under a minute.',
+    steps: [
+      'Halve the onion through the root, then peel. Keep the root end intact — it holds everything together.',
+      'Lay a half flat. Curl your fingertips under, knuckles guiding the side of the knife.',
+      'Make vertical cuts toward (but not through) the root.',
+      'Make one or two horizontal cuts parallel to the board.',
+      'Slice across the cuts to release perfect dice. Discard the root.',
+    ],
+    fact: 'Onions make you cry because cutting them releases an enzyme that produces a gas which irritates your eyes. A sharp knife damages fewer cells.',
+    challenge: 'Dice one onion today focusing only on keeping your claw grip the whole time.',
+  },
+  {
+    id: 'pomodoro',
+    category: 'mind',
+    title: 'The Pomodoro technique',
+    hook: 'Work with a timer, not against the clock.',
+    minutes: 4,
+    summary:
+      'Francesco Cirillo created this method in the late 1980s using a tomato-shaped kitchen timer. Short, focused sprints with regular breaks make big tasks feel smaller and help protect your attention.',
+    steps: [
+      'Pick one task.',
+      'Set a timer for 25 minutes and work only on that task.',
+      'If a distraction pops up, jot it down and get back to work.',
+      'When the timer rings, take a 5-minute break.',
+      'After four rounds, take a longer 15–30 minute break.',
+    ],
+    fact: '“Pomodoro” is Italian for tomato.',
+    challenge: 'Complete two pomodoros on something you’ve been putting off.',
+  },
+  {
+    id: 'silk-road',
+    category: 'history',
+    title: 'The Silk Road',
+    hook: 'Not one road, but a web that connected continents.',
+    minutes: 5,
+    summary:
+      'The Silk Road was a network of land and sea trade routes linking China, Central Asia, the Middle East, Africa and Europe, from around the 2nd century BC. Along with silk and spices, it carried religions, technologies and ideas.',
+    steps: [
+      'China’s Han dynasty opened westward routes in the 2nd century BC.',
+      'Few merchants traveled the whole way — goods passed from trader to trader.',
+      'Caravan cities like Samarkand grew rich as crossroads of cultures.',
+      'Paper-making, Buddhism and new crops spread along the routes.',
+      'Sea routes grew in importance as long-distance shipping improved.',
+    ],
+    fact: 'The name “Silk Road” was only coined in 1877, by German geographer Ferdinand von Richthofen.',
+    challenge: 'Pick one item in your kitchen and trace where it originally came from.',
+  },
+  {
+    id: 'card-riffle',
+    category: 'skill',
+    title: 'Riffle shuffle and bridge',
+    hook: 'Shuffle cards like a dealer.',
+    minutes: 10,
+    summary:
+      'The riffle shuffle interleaves two halves of a deck; the bridge finish arches the cards so they cascade back together with a satisfying ripple.',
+    steps: [
+      'Split the deck into two equal halves on the table, short ends facing each other.',
+      'Lift the inner corners with your thumbs, fingers holding the far sides.',
+      'Release the cards slowly from your thumbs so they interleave.',
+      'Push the halves partly together, then bend them upward into an arch with your thumbs.',
+      'Relax your thumbs so the cards cascade down into one deck.',
+    ],
+    fact: 'Mathematicians have shown that about seven riffle shuffles are needed to thoroughly mix a 52-card deck.',
+    challenge: 'Do seven riffle shuffles with a bridge finish without dropping a card.',
+  },
+  {
+    id: 'north-star',
+    category: 'science',
+    title: 'Find the North Star',
+    hook: 'A navigation trick that has guided travelers for millennia.',
+    minutes: 5,
+    summary:
+      'Polaris sits almost exactly above Earth’s North Pole, so it barely moves while other stars wheel around it. Find it and you know which way is north (in the Northern Hemisphere).',
+    steps: [
+      'On a clear night, find the Big Dipper — seven bright stars shaped like a ladle.',
+      'Locate the two stars at the outer edge of the ladle’s bowl: Merak and Dubhe.',
+      'Draw a line from Merak through Dubhe, out of the bowl’s top.',
+      'Go about five times their distance along that line.',
+      'The moderately bright star there is Polaris. Face it: you’re facing north.',
+    ],
+    fact: 'Polaris isn’t the brightest star in the sky — it’s only around the 50th brightest. It’s famous for where it is, not how bright it is.',
+    challenge: 'Tonight, find Polaris and point north. Check with a compass app.',
+  },
+  {
+    id: 'haiku',
+    category: 'creativity',
+    title: 'Write a haiku',
+    hook: 'Three lines. Seventeen syllables. One moment.',
+    minutes: 6,
+    summary:
+      'In English, haiku are often written as three lines of 5, 7 and 5 syllables. Traditional haiku capture a single moment in nature and include a seasonal reference and a turn.',
+    steps: [
+      'Look outside and pick one tiny, specific moment.',
+      'Line 1 (5 syllables): set the scene.',
+      'Line 2 (7 syllables): add movement or detail.',
+      'Line 3 (5 syllables): give a twist, contrast or feeling.',
+      'Cut abstract words; keep concrete images.',
+    ],
+    fact: 'Matsuo Bashō’s 17th-century haiku about a frog jumping into an old pond is one of the most famous poems in Japanese.',
+    challenge: 'Write a haiku about today’s weather and post it in the discussion.',
+  },
+  {
+    id: 'asl-basics',
+    category: 'language',
+    title: 'Hello and thank you in ASL',
+    hook: 'Two signs that make any conversation kinder.',
+    minutes: 5,
+    summary:
+      'American Sign Language is a complete language with its own grammar, used by Deaf communities across the US and parts of Canada. Start with two everyday signs.',
+    steps: [
+      'HELLO: hold a flat hand near your forehead, like a casual salute.',
+      'Move it outward and away from your head.',
+      'THANK YOU: touch the fingertips of a flat hand to your chin.',
+      'Move your hand forward and slightly down toward the person.',
+      'Add a warm facial expression — it’s part of the grammar, not decoration.',
+    ],
+    fact: 'ASL is not a signed version of English — it is historically related to French Sign Language.',
+    challenge: 'Use both signs today, and look up the sign for your favorite food.',
+  },
+];

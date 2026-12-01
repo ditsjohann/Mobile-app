@@ -1,0 +1,83 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Radius, Space } from '@/constants/theme';
+import { useColors } from '@/hooks/use-colors';
+import type { Post } from '@/lib/backend';
+import { timeAgo } from '@/lib/daily';
+import { Stars } from './stars';
+import { Text } from './text';
+
+const AVATAR_COLORS = ['#FF7A59', '#8A5BFF', '#12A57C', '#3480F5', '#E5418F', '#F29A1F', '#A8743C'];
+
+export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const initials = name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <View style={[styles.avatar, { width: size, height: size, backgroundColor: AVATAR_COLORS[h % AVATAR_COLORS.length] }]}>
+      <Text variant="label" tone="inverse" style={{ fontSize: size * 0.38 }}>
+        {initials || '?'}
+      </Text>
+    </View>
+  );
+}
+
+export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean; onLike: () => void }) {
+  const c = useColors();
+  return (
+    <View style={[styles.row, { borderColor: c.border }]}>
+      <Avatar name={post.authorName} />
+      <View style={styles.main}>
+        <View style={styles.header}>
+          <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {post.authorName}
+          </Text>
+          {isMine && <Tag label="You" color={c.accent} />}
+          {post.sample && <Tag label="Sample" color={c.textMuted} />}
+          <Text variant="caption" tone="textMuted">
+            · {timeAgo(post.createdAt)}
+          </Text>
+        </View>
+        {post.kind === 'review' && post.rating != null && (
+          <View style={{ marginTop: 4 }}>
+            <Stars value={post.rating} size={14} />
+          </View>
+        )}
+        <Text variant="body" style={{ marginTop: 4 }}>
+          {post.body}
+        </Text>
+      </View>
+      <Pressable onPress={onLike} hitSlop={10} style={styles.like} accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}>
+        <Ionicons name={post.likedByMe ? 'heart' : 'heart-outline'} size={20} color={post.likedByMe ? c.danger : c.textMuted} />
+        <Text variant="caption" tone="textMuted">
+          {post.likes || ''}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Tag({ label, color }: { label: string; color: string }) {
+  return (
+    <View style={[styles.tag, { borderColor: color }]}>
+      <Text variant="overline" style={{ color, fontSize: 9, letterSpacing: 0.8 }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: Space.md, paddingVertical: Space.lg, borderBottomWidth: StyleSheet.hairlineWidth },
+  avatar: { borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  like: { alignItems: 'center', minWidth: 28, paddingTop: 2 },
+  tag: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+});
