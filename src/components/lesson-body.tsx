@@ -2,172 +2,175 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, {
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-  ZoomIn,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, ZoomIn } from 'react-native-reanimated';
 
-import { Categories, Radius, Space } from '@/constants/theme';
-import type { Lesson } from '@/data/lessons';
-import { useColors, useIsDark } from '@/hooks/use-colors';
-import { Card } from './card';
+import { Categories, Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
+import type { Lesson } from '@/data/types';
+import { useColors } from '@/hooks/use-colors';
+import { ActivityView } from './activities';
+import { Chapter } from './chapter';
+import { Quiz } from './quiz';
 import { Text } from './text';
 
-export function LessonBody({ lesson, interactive = false }: { lesson: Lesson; interactive?: boolean }) {
+export const CHAPTERS = ['Story', 'Lesson', 'Example', 'Practice', 'Quiz', 'Challenge'] as const;
+
+/**
+ * The full lesson in six chapters. The final chapter's content (completion
+ * controls) is passed in as `finale`.
+ */
+export function LessonChapters({
+  lesson,
+  note,
+  bestScore,
+  onSaveNote,
+  onShare,
+  onQuizDone,
+  onChapterY,
+  finale,
+}: {
+  lesson: Lesson;
+  note?: string;
+  bestScore?: number;
+  onSaveNote: (text: string) => void;
+  onShare?: (text: string) => Promise<void>;
+  onQuizDone: (score: number) => void;
+  onChapterY?: (index: number, y: number) => void;
+  finale?: React.ReactNode;
+}) {
   const c = useColors();
-  const tint = Categories[lesson.category].tint;
-  const [done, setDone] = useState<Set<number>>(new Set());
-  const bar = useSharedValue(0);
-
-  useEffect(() => setDone(new Set()), [lesson.id]);
-  useEffect(() => {
-    bar.value = withSpring(done.size / lesson.steps.length, { damping: 16 });
-  }, [done, lesson.steps.length, bar]);
-  const barStyle = useAnimatedStyle(() => ({ width: `${bar.value * 100}%` }));
-
-  const toggle = (i: number) => {
-    if (!interactive) return;
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setDone((s) => {
-      const n = new Set(s);
-      if (n.has(i)) n.delete(i);
-      else n.add(i);
-      return n;
-    });
-  };
-
+  const color = Categories[lesson.category].tint;
   return (
-    <View style={{ gap: Space.xl }}>
-      <Animated.View entering={FadeInDown.delay(100).duration(500)}>
-        <Text variant="body" style={{ fontSize: 17, lineHeight: 27 }}>
-          {lesson.summary}
-        </Text>
-      </Animated.View>
-
-      <View style={{ gap: Space.sm }}>
-        <View style={styles.stepsHead}>
-          <Text variant="overline" tone="textSecondary">
-            How it works
+    <View>
+      <Chapter n={1} title="Story" color={color} onLayoutY={(y) => onChapterY?.(0, y)}>
+        <View style={[styles.story, { borderLeftColor: color }]}>
+          <Text variant="heading" style={{ fontSize: 19 }}>
+            {lesson.story.title}
           </Text>
-          {interactive && (
-            <Text variant="caption" style={{ color: tint }}>
-              {done.size}/{lesson.steps.length} done
-            </Text>
-          )}
+          <Text variant="body" style={styles.reading}>
+            {lesson.story.body}
+          </Text>
         </View>
-        {interactive && (
-          <View style={[styles.track, { backgroundColor: c.surfaceAlt }]}>
-            <Animated.View style={[styles.trackFill, { backgroundColor: tint }, barStyle]} />
-          </View>
-        )}
-        {lesson.steps.map((step, i) => (
-          <Animated.View key={`${lesson.id}-${i}`} entering={FadeInDown.delay(180 + i * 90).springify().damping(16)}>
-            <Step index={i} text={step} tint={tint} checked={done.has(i)} interactive={interactive} onPress={() => toggle(i)} />
-          </Animated.View>
-        ))}
-      </View>
+      </Chapter>
 
-      <Animated.View entering={FadeInDown.delay(250 + lesson.steps.length * 90).duration(500)} style={{ gap: Space.md }}>
-        <Card tint={c.surfaceAlt} style={styles.callout}>
-          <Ionicons name="bulb" size={20} color={c.star} />
-          <View style={styles.flex}>
-            <Text variant="overline" tone="textSecondary">
-              Did you know?
-            </Text>
-            <Text variant="bodyMedium" style={{ marginTop: 4 }}>
-              {lesson.fact}
-            </Text>
+      <Chapter n={2} title="The lesson" color={color} onLayoutY={(y) => onChapterY?.(1, y)}>
+        {lesson.lesson.map((p, i) => (
+          <Text key={i} variant="body" style={[styles.reading, i === 0 && styles.lead]}>
+            {p}
+          </Text>
+        ))}
+        {lesson.steps && <Steps key={lesson.id} steps={lesson.steps} color={color} />}
+      </Chapter>
+
+      <Chapter n={3} title="Example" color={color} onLayoutY={(y) => onChapterY?.(2, y)}>
+        <View style={[styles.example, { borderColor: c.line, backgroundColor: c.surface }]}>
+          <Text variant="overline" tone="textSecondary">
+            {lesson.example.title}
+          </Text>
+          <Text variant="body" style={[styles.reading, { marginTop: Space.sm }]}>
+            {lesson.example.body}
+          </Text>
+        </View>
+        <View style={[styles.sticky, { backgroundColor: c.accent, borderColor: c.line }]}>
+          <View style={styles.stickyHead}>
+            <Ionicons name="bulb" size={16} color={INK} />
+            <Text style={styles.stickyLabel}>Did you know?</Text>
           </View>
-        </Card>
-        <Card tint={c.accentSoft} style={styles.callout}>
-          <Ionicons name="flag" size={20} color={c.accent} />
-          <View style={styles.flex}>
-            <Text variant="overline" tone="accent">
-              Today’s challenge
-            </Text>
-            <Text variant="bodyMedium" style={{ marginTop: 4 }}>
-              {lesson.challenge}
-            </Text>
-          </View>
-        </Card>
-      </Animated.View>
+          <Text variant="bodyMedium" tone="ink">
+            {lesson.fact}
+          </Text>
+        </View>
+      </Chapter>
+
+      <Chapter n={4} title="Practice" color={color} onLayoutY={(y) => onChapterY?.(3, y)}>
+        <ActivityView activity={lesson.activity} color={color} note={note} onSaveNote={onSaveNote} onShare={onShare} />
+      </Chapter>
+
+      <Chapter n={5} title="Quiz" color={color} onLayoutY={(y) => onChapterY?.(4, y)}>
+        <Quiz questions={lesson.quiz} color={color} best={bestScore} onFinish={onQuizDone} />
+      </Chapter>
+
+      <Chapter n={6} title="Your challenge" color={color} onLayoutY={(y) => onChapterY?.(5, y)}>
+        <Text style={[styles.challenge, { color: c.text }]}>{lesson.challenge}</Text>
+        {finale}
+      </Chapter>
     </View>
   );
 }
 
-function Step({
-  index,
-  text,
-  tint,
-  checked,
-  interactive,
-  onPress,
-}: {
-  index: number;
-  text: string;
-  tint: string;
-  checked: boolean;
-  interactive: boolean;
-  onPress: () => void;
-}) {
+function Steps({ steps, color }: { steps: string[]; color: string }) {
   const c = useColors();
-  const dark = useIsDark();
-  const pop = useSharedValue(1);
-  const fade = useSharedValue(checked ? 1 : 0);
+  const [done, setDone] = useState<Set<number>>(new Set());
+  const bar = useSharedValue(0);
   useEffect(() => {
-    fade.value = withTiming(checked ? 1 : 0, { duration: 250 });
-    if (checked) pop.value = withSequence(withSpring(1.25, { damping: 6 }), withSpring(1));
-  }, [checked, fade, pop]);
-  const badge = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
-  const textStyle = useAnimatedStyle(() => ({ opacity: 1 - fade.value * 0.45 }));
+    bar.value = withSpring(done.size / steps.length, { damping: 18 });
+  }, [done, steps.length, bar]);
+  const barStyle = useAnimatedStyle(() => ({ width: `${bar.value * 100}%` }));
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!interactive}
-      style={({ pressed }) => [
-        styles.step,
-        interactive ? { backgroundColor: c.surface, borderColor: checked ? tint : c.border, marginHorizontal: 0 } : null,
-        { transform: [{ scale: pressed ? 0.985 : 1 }] },
-      ]}>
-      <Animated.View style={[styles.num, { backgroundColor: checked ? tint : tint + (dark ? '33' : '1F') }, badge]}>
-        {checked ? (
-          <Animated.View entering={ZoomIn.springify()}>
-            <Ionicons name="checkmark" size={16} color="#fff" />
-          </Animated.View>
-        ) : (
-          <Text variant="label" style={{ color: tint }}>
-            {index + 1}
-          </Text>
-        )}
-      </Animated.View>
-      <Animated.View style={[styles.flex, textStyle]}>
-        <Text variant="body">{text}</Text>
-      </Animated.View>
-    </Pressable>
+    <View style={{ gap: Space.sm, marginTop: Space.sm }}>
+      <View style={styles.stepsHead}>
+        <Text variant="overline" tone="textSecondary">
+          How to do it
+        </Text>
+        <Text variant="mono" tone="textSecondary">
+          {done.size}/{steps.length} tried
+        </Text>
+      </View>
+      <View style={[styles.track, { borderColor: c.line }]}>
+        <Animated.View style={[styles.trackFill, { backgroundColor: color }, barStyle]} />
+      </View>
+      {steps.map((s, i) => {
+        const on = done.has(i);
+        return (
+          <Pressable
+            key={i}
+            onPress={() => {
+              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              setDone((d) => {
+                const n = new Set(d);
+                if (n.has(i)) n.delete(i);
+                else n.add(i);
+                return n;
+              });
+            }}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            style={({ pressed }) => [
+              styles.step,
+              { backgroundColor: c.surface, borderColor: on ? c.line : c.border, transform: [{ translateX: pressed ? 2 : 0 }] },
+            ]}>
+            <View style={[styles.check, { borderColor: c.line, backgroundColor: on ? color : 'transparent' }]}>
+              {on ? (
+                <Animated.View entering={ZoomIn.springify()}>
+                  <Ionicons name="checkmark" size={15} color={INK} />
+                </Animated.View>
+              ) : (
+                <Text style={[styles.stepNum, { color: c.text }]}>{i + 1}</Text>
+              )}
+            </View>
+            <Text variant="body" style={{ flex: 1, opacity: on ? 0.55 : 1 }}>
+              {s}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  reading: { fontSize: 17, lineHeight: 27 },
+  lead: { fontFamily: Fonts.medium, fontSize: 18, lineHeight: 28 },
+  story: { borderLeftWidth: 4, paddingLeft: Space.lg, gap: Space.sm },
+  example: { borderWidth: Stroke.line, borderRadius: Radius.md, padding: Space.lg },
+  sticky: { borderWidth: Stroke.line, borderRadius: Radius.sm, padding: Space.lg, gap: Space.sm, transform: [{ rotate: '-1deg' }], marginHorizontal: 4 },
+  stickyHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stickyLabel: { fontFamily: Fonts.monoBold, fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase', color: INK },
   stepsHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginBottom: Space.xs },
-  trackFill: { height: '100%', borderRadius: 3 },
-  step: {
-    flexDirection: 'row',
-    gap: Space.md,
-    alignItems: 'flex-start',
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    padding: Space.md,
-    marginHorizontal: -Space.md,
-  },
-  num: { width: 30, height: 30, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: -2 },
-  callout: { flexDirection: 'row', gap: Space.md, alignItems: 'flex-start' },
-  flex: { flex: 1 },
+  track: { height: 8, borderWidth: Stroke.line, borderRadius: Radius.sm, overflow: 'hidden', marginBottom: Space.xs },
+  trackFill: { height: '100%' },
+  step: { flexDirection: 'row', gap: Space.md, alignItems: 'flex-start', borderWidth: Stroke.line, borderRadius: Radius.md, padding: Space.md },
+  check: { width: 26, height: 26, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  stepNum: { fontFamily: Fonts.monoBold, fontSize: 12 },
+  challenge: { fontFamily: Fonts.display, fontSize: 34, lineHeight: 35, textTransform: 'uppercase' },
 });

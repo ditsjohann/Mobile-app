@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 
-import { Radius, Space } from '@/constants/theme';
+import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
 import type { Post } from '@/lib/backend';
 import { timeAgo } from '@/lib/daily';
 import { Stars } from './stars';
 import { Text } from './text';
 
-const AVATAR_COLORS = ['#FF7A59', '#8A5BFF', '#12A57C', '#3480F5', '#E5418F', '#F29A1F', '#A8743C'];
+const AVATAR_COLORS = ['#FF8A4C', '#B9A3FF', '#46DB9C', '#62B9FF', '#FF94C8', '#FFB443', '#D8B283', '#B2DD6E'];
 
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   let h = 0;
@@ -22,7 +22,7 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
     .toUpperCase();
   return (
     <View style={[styles.avatar, { width: size, height: size, backgroundColor: AVATAR_COLORS[h % AVATAR_COLORS.length] }]}>
-      <Text variant="label" tone="inverse" style={{ fontSize: size * 0.38 }}>
+      <Text variant="label" tone="ink" style={{ fontSize: size * 0.38, fontFamily: Fonts.monoBold }}>
         {initials || '?'}
       </Text>
     </View>
@@ -30,11 +30,10 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 }
 
 export function AvatarStack({ names, size = 26 }: { names: string[]; size?: number }) {
-  const c = useColors();
   return (
     <View style={{ flexDirection: 'row' }}>
       {names.slice(0, 4).map((n, i) => (
-        <View key={n} style={{ marginLeft: i ? -size * 0.35 : 0, borderRadius: size, borderWidth: 2, borderColor: c.background }}>
+        <View key={n} style={{ marginLeft: i ? -size * 0.3 : 0 }}>
           <Avatar name={n} size={size} />
         </View>
       ))}
@@ -47,7 +46,7 @@ export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean
   const heart = useSharedValue(1);
   const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: heart.value }] }));
   const like = () => {
-    heart.value = withSequence(withSpring(post.likedByMe ? 0.7 : 1.5, { damping: 5, stiffness: 400 }), withSpring(1, { damping: 8 }));
+    heart.set(withSequence(withSpring(post.likedByMe ? 0.7 : 1.5, { damping: 5, stiffness: 400 }), withSpring(1, { damping: 8 })));
     onLike();
   };
   return (
@@ -58,7 +57,7 @@ export function PostItem({ post, isMine, onLike }: { post: Post; isMine: boolean
           <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
             {post.authorName}
           </Text>
-          {isMine && <Tag label="You" color={c.accent} />}
+          {isMine && <Tag label="You" color={c.text} />}
           {post.sample && <Tag label="Sample" color={c.textMuted} />}
           <Text variant="caption" tone="textMuted">
             · {timeAgo(post.createdAt)}
@@ -97,9 +96,9 @@ function Tag({ label, color }: { label: string; color: string }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Space.md, paddingVertical: Space.lg, borderBottomWidth: StyleSheet.hairlineWidth },
-  avatar: { borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  avatar: { borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center', borderWidth: Stroke.line, borderColor: INK },
   main: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   like: { alignItems: 'center', minWidth: 28, paddingTop: 2 },
-  tag: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+  tag: { borderWidth: 1, borderRadius: Radius.sm, paddingHorizontal: 5, paddingVertical: 1 },
 });

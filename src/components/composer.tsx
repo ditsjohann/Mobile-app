@@ -40,7 +40,7 @@ export function Composer({
   };
 
   return (
-    <View style={[styles.wrap, { backgroundColor: c.surface, borderColor: c.border }]}>
+    <View style={[styles.wrap, { backgroundColor: c.surface, borderColor: c.line }]}>
       {withRating && (
         <View style={styles.ratingRow}>
           <Text variant="caption" tone="textSecondary">
@@ -58,14 +58,14 @@ export function Composer({
           multiline
           numberOfLines={1}
           maxLength={1000}
-          style={[styles.input, { color: c.text, backgroundColor: c.surfaceAlt }]}
+          style={[styles.input, { color: c.text, backgroundColor: c.background, borderWidth: 1, borderColor: c.border }]}
         />
         <Pressable
           onPress={send}
           disabled={!canSend}
           accessibilityLabel="Send"
-          style={[styles.send, { backgroundColor: canSend ? c.accent : c.surfaceAlt }]}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Ionicons name="arrow-up" size={20} color={canSend ? '#fff' : c.textMuted} />}
+          style={[styles.send, { backgroundColor: canSend ? c.accent : c.surfaceAlt, borderColor: canSend ? c.line : c.border }]}>
+          {busy ? <ActivityIndicator color="#111" /> : <Ionicons name="arrow-up" size={20} color={canSend ? '#111110' : c.textMuted} />}
         </Pressable>
       </View>
       {error && (
@@ -79,17 +79,9 @@ export function Composer({
 
 const styles = StyleSheet.create({
   wrap: {
-    marginHorizontal: Space.lg,
-    marginBottom: Space.sm,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: Radius.xl,
+    borderTopWidth: 2,
     padding: Space.sm,
-    paddingLeft: Space.md,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    paddingHorizontal: Space.lg,
   },
   ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Space.sm, paddingRight: Space.xs, paddingTop: Space.xs },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.sm },
@@ -97,12 +89,12 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     maxHeight: 120,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Space.lg,
+    borderRadius: Radius.md,
+    paddingHorizontal: Space.md,
     paddingTop: 12,
     paddingBottom: 12,
     fontFamily: Fonts.body,
     fontSize: 16,
   },
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 44, borderRadius: Radius.md, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

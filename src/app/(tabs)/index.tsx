@@ -1,67 +1,57 @@
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
-  FadeIn,
   FadeInDown,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   ZoomIn,
-  ZoomOut,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { Flame } from '@/components/flame';
-import { Aurora } from '@/components/fx/aurora';
 import { Confetti } from '@/components/fx/confetti';
+import { DotGrid } from '@/components/fx/dot-grid';
 import { HoldButton } from '@/components/fx/hold-button';
-import { RevealCard } from '@/components/fx/reveal-card';
 import { RollingText } from '@/components/fx/rolling-time';
+import { TearPage } from '@/components/fx/tear-page';
 import { TiltCard } from '@/components/fx/tilt-card';
-import { LessonBody } from '@/components/lesson-body';
+import { CHAPTERS, LessonChapters } from '@/components/lesson-body';
 import { LessonHero } from '@/components/lesson-hero';
-import { LiveDot } from '@/components/live-dot';
+import { KipSays } from '@/components/mascot';
 import { Stars } from '@/components/stars';
-import { Stat } from '@/components/stat';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { Text } from '@/components/text';
-import { Categories, Fonts, MaxWidth, Radius, Space } from '@/constants/theme';
+import { Categories, Fonts, INK, MaxWidth, Radius, Space, Stroke } from '@/constants/theme';
 import { useApp } from '@/hooks/use-app';
-import { useColors, useIsDark } from '@/hooks/use-colors';
+import { useColors } from '@/hooks/use-colors';
 import { useCommunity } from '@/hooks/use-community';
-import { useNow, useToday } from '@/hooks/use-today';
-import { formatCountdown, formatDay, lessonForDay, msUntilNextSpark, sparkNumber } from '@/lib/daily';
-
-const haptic = (kind: 'heavy' | 'select') => {
-  if (Platform.OS === 'web') return;
-  if (kind === 'heavy') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
-  else Haptics.selectionAsync().catch(() => {});
-};
+import { useSpark } from '@/hooks/use-spark';
+import { useNow } from '@/hooks/use-today';
+import { dateFromKey, formatCountdown, msUntilNextSpark, sparkNumber } from '@/lib/daily';
 
 export default function TodayScreen() {
   const c = useColors();
-  const dark = useIsDark();
   const insets = useSafeAreaInsets();
-  const tabSpace = useTabBarSpace();
-  const day = useToday();
-  const lesson = lessonForDay(day);
-  const cat = Categories[lesson.category];
+  const { height } = useWindowDimensions();
   const app = useApp();
-  const { stats } = useCommunity(day);
+  const { day, lesson, world, key } = useSpark();
+  const cat = Categories[lesson.category];
+  const { stats, post } = useCommunity(key);
   const learned = Boolean(app.learned[day]);
   const revealed = Boolean(app.revealed[day]);
+  const noteKey = `${day}:${lesson.id}`;
   const myRating = app.ratings[day] ?? 0;
   const [burst, setBurst] = useState({ n: 0, y: 0.5 });
 
   const scrollY = useSharedValue(0);
+  const chaptersTop = useSharedValue(0);
+  const ys = useSharedValue<number[]>([0, 0, 0, 0, 0, 0]);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
@@ -69,122 +59,146 @@ export default function TodayScreen() {
   const heroStyle = useAnimatedStyle(() => {
     const y = scrollY.value;
     return {
-      opacity: interpolate(y, [0, 380], [1, 0.35], Extrapolation.CLAMP),
       transform: [
-        { translateY: y < 0 ? y * 0.45 : y * 0.22 },
-        { scale: y < 0 ? 1 - y / 650 : interpolate(y, [0, 380], [1, 0.92], Extrapolation.CLAMP) },
+        { translateY: y < 0 ? y * 0.4 : y * 0.15 },
+        { scale: y < 0 ? 1 - y / 800 : interpolate(y, [0, 400], [1, 0.95], Extrapolation.CLAMP) },
       ],
     };
   });
-  const headerStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.value, [260, 340], [0, 1], Extrapolation.CLAMP),
-    transform: [{ translateY: interpolate(scrollY.value, [260, 340], [-16, 0], Extrapolation.CLAMP) }],
-  }));
+  const headerStyle = useAnimatedStyle(() => {
+    const start = chaptersTop.value - 140;
+    return {
+      opacity: interpolate(scrollY.value, [start, start + 60], [0, 1], Extrapolation.CLAMP),
+      transform: [{ translateY: interpolate(scrollY.value, [start, start + 60], [-20, 0], Extrapolation.CLAMP) }],
+    };
+  });
 
-  const reveal = () => {
-    haptic('heavy');
+  const tear = () => {
     app.reveal(day);
-    setBurst((b) => ({ n: b.n + 1, y: 0.42 }));
+    setBurst((b) => ({ n: b.n + 1, y: 0.35 }));
   };
   const complete = async () => {
     setBurst((b) => ({ n: b.n + 1, y: 0.8 }));
-    await app.markLearned(day);
+    await app.markLearned(day, lesson.id);
   };
-  const rate = (r: number) => {
-    app.rememberRating(day, r);
-    haptic('select');
-    setTimeout(() => router.navigate({ pathname: '/community', params: { tab: 'review' } }), 350);
+  const share = async (text: string) => {
+    await post({ day, lessonId: lesson.id, kind: 'discussion', body: text, rating: null, authorName: app.name });
   };
+
+  const date = dateFromKey(day);
+  const kipLine = learned
+    ? `Learned! ${app.streak > 1 ? `That’s a ${app.streak}-day streak.` : 'Come back tomorrow to start a streak.'}`
+    : `Six chapters on ${cat.label.toLowerCase()} today. Start with the story, then try it yourself.`;
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <Aurora colors={[cat.gradient[0], cat.gradient[1], c.accent]} />
-
+      <DotGrid />
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + Space.lg, paddingBottom: tabSpace + Space.xl }}>
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: insets.top + Space.lg, paddingBottom: Space.xxxl * 2 }}>
         <View style={styles.inner}>
-          <Animated.View entering={FadeInDown.duration(500)} style={styles.header}>
+          <Animated.View entering={FadeInDown.duration(400)} style={styles.header}>
             <View style={styles.flex}>
               <Text variant="overline" tone="textSecondary">
-                {formatDay(day)}
+                {date.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })} · №{sparkNumber(day)}
               </Text>
-              <Text variant="title" style={{ marginTop: 2 }}>
+              <Text variant="display" style={{ fontSize: 40, lineHeight: 40, marginTop: 4 }}>
                 Today’s Spark
               </Text>
             </View>
-            <View style={[styles.streak, { backgroundColor: dark ? 'rgba(255,114,70,0.16)' : 'rgba(255,90,44,0.12)' }]}>
-              <Flame color={c.accent} lit={app.streak > 0} />
-              <Text variant="label" tone="accent">
-                {app.streak}
-              </Text>
+            <Pressable onPress={() => router.push('/mix')} accessibilityLabel="Change your topic mix" style={[styles.square, { borderColor: c.line, backgroundColor: c.surface }]}>
+              <Ionicons name="options" size={18} color={c.text} />
+            </Pressable>
+            <View style={[styles.streak, { borderColor: c.line, backgroundColor: c.accent }]}>
+              <Flame color={INK} size={16} lit={app.streak > 0} />
+              <Text style={styles.streakText}>{app.streak}</Text>
             </View>
           </Animated.View>
 
           {!revealed ? (
-            <Animated.View exiting={ZoomOut.duration(260)}>
-              <RevealCard spark={sparkNumber(day)} onReveal={reveal} />
-              <Animated.View entering={FadeIn.delay(600)} style={styles.teaser}>
-                <LiveDot label={`${stats.learners} ${stats.learners === 1 ? 'person has' : 'people have'} learned it so far`} color={c.success} />
-              </Animated.View>
-            </Animated.View>
+            <TearPage
+              day={day}
+              spark={sparkNumber(day)}
+              topic={world ? `${cat.label} · surprise` : cat.label}
+              learners={stats.learners}
+              onTorn={tear}
+            />
           ) : (
             <>
               <Animated.View style={heroStyle}>
-                <Animated.View entering={ZoomIn.springify().damping(14).stiffness(140)}>
+                <Animated.View entering={ZoomIn.springify().damping(15)}>
                   <TiltCard>
-                    <LessonHero lesson={lesson} spark={sparkNumber(day)} footer={<Countdown />} />
+                    <LessonHero lesson={lesson} spark={sparkNumber(day)} world={world} footer={<Countdown />} />
                   </TiltCard>
                 </Animated.View>
               </Animated.View>
 
-              <View style={styles.liveRow}>
-                <LiveDot
-                  label={app.mode === 'live' ? 'Live around the world' : 'Demo mode · on this device'}
-                  color={app.mode === 'live' ? c.success : c.textMuted}
-                />
+              <View style={[styles.ticket, { borderColor: c.line, backgroundColor: c.surface }]}>
+                <TicketStat value={String(stats.learners)} label="learned" />
+                <View style={[styles.vr, { backgroundColor: c.line }]} />
+                <TicketStat value={stats.ratingAvg != null ? stats.ratingAvg.toFixed(1) : '–'} label={`${stats.ratingCount} reviews`} />
+                <View style={[styles.vr, { backgroundColor: c.line }]} />
+                <TicketStat value={String(stats.posts)} label="posts" />
               </View>
-              <View style={styles.stats}>
-                <Stat index={0} icon="people" value={stats.learners} label="learned" color={cat.tint} />
-                <Stat index={1} icon="star" value={stats.ratingAvg} decimals={1} label={`${stats.ratingCount} reviews`} color={c.star} />
-                <Stat index={2} icon="chatbubbles" value={stats.posts} label="posts" color={c.accent} />
+              <Text variant="mono" tone="textMuted" style={{ marginTop: Space.sm }}>
+                {app.mode === 'live' ? '● Live with the world' : '○ Demo mode · on this device'}
+              </Text>
+
+              <View style={{ marginTop: Space.xl }}>
+                <KipSays mood={learned ? 'happy' : 'idle'}>{kipLine}</KipSays>
               </View>
 
-              <View style={{ marginTop: Space.xxl }}>
-                <LessonBody lesson={lesson} interactive />
-              </View>
-
-              <View style={{ marginTop: Space.xxl, gap: Space.md }}>
-                {learned ? (
-                  <Animated.View entering={ZoomIn.springify().damping(12)}>
-                    <Card tint={c.successSoft} style={{ gap: Space.md }}>
-                      <View style={styles.doneRow}>
-                        <Animated.View entering={ZoomIn.delay(150).springify().damping(6)}>
-                          <Ionicons name="checkmark-circle" size={34} color={c.success} />
+              <View onLayout={(e) => (chaptersTop.value = e.nativeEvent.layout.y)}>
+                <LessonChapters
+                  lesson={lesson}
+                  note={app.notes[noteKey]}
+                  bestScore={app.scores[noteKey]}
+                  onSaveNote={(t) => app.saveNote(noteKey, t)}
+                  onShare={share}
+                  onQuizDone={(s) => app.saveScore(noteKey, Math.max(s, app.scores[noteKey] ?? 0))}
+                  onChapterY={(i, y) => {
+                    const next = [...ys.value];
+                    next[i] = y;
+                    ys.value = next;
+                  }}
+                  finale={
+                    <View style={{ gap: Space.md, marginTop: Space.sm }}>
+                      {learned ? (
+                        <Animated.View entering={ZoomIn.springify().damping(13)} style={[styles.done, { borderColor: c.line, backgroundColor: cat.tint }]}>
+                          <View style={styles.doneRow}>
+                            <View style={[styles.stamp, { borderColor: INK }]}>
+                              <Text style={styles.stampText}>Learned</Text>
+                            </View>
+                            <Text variant="caption" tone="ink" style={{ flex: 1 }}>
+                              {app.streak > 1 ? `${app.streak}-day streak. Keep it going tomorrow.` : 'Come back tomorrow to start a streak.'}
+                            </Text>
+                          </View>
+                          <View style={[styles.rateRow, { borderTopColor: INK }]}>
+                            <Text style={styles.rateLabel}>{myRating ? 'Your rating' : 'Rate it'}</Text>
+                            <Stars
+                              value={myRating}
+                              size={26}
+                              onChange={(r) => {
+                                app.rememberRating(day, r);
+                                setTimeout(() => router.navigate({ pathname: '/community', params: { tab: 'review' } }), 300);
+                              }}
+                            />
+                          </View>
                         </Animated.View>
-                        <View style={styles.flex}>
-                          <Text variant="heading">You learned it!</Text>
-                          <Text variant="caption" tone="textSecondary">
-                            {app.streak > 1 ? `${app.streak}-day streak. Keep it burning.` : 'Come back tomorrow to start a streak.'}
-                          </Text>
-                        </View>
-                      </View>
-                      <View style={[styles.rateRow, { borderTopColor: c.border }]}>
-                        <Text variant="label">{myRating ? 'Your rating' : 'Rate today’s Spark'}</Text>
-                        <Stars value={myRating} onChange={rate} size={26} />
-                      </View>
-                    </Card>
-                  </Animated.View>
-                ) : (
-                  <HoldButton label="Hold to mark as learned" colors={cat.gradient} onComplete={complete} />
-                )}
-                <Button
-                  label="Join the discussion"
-                  icon="chatbubbles-outline"
-                  variant="secondary"
-                  onPress={() => router.navigate({ pathname: '/community', params: { tab: 'discussion' } })}
+                      ) : (
+                        <HoldButton label="Hold to mark as learned" color={cat.tint} onComplete={complete} />
+                      )}
+                      <Button
+                        label="Join the discussion"
+                        icon="chatbubbles-outline"
+                        variant="secondary"
+                        onPress={() => router.navigate({ pathname: '/community', params: { tab: 'discussion' } })}
+                      />
+                    </View>
+                  }
                 />
               </View>
             </>
@@ -192,24 +206,76 @@ export default function TodayScreen() {
         </View>
       </Animated.ScrollView>
 
-      {/* Frosted header that slides in once the hero scrolls away */}
       {revealed && (
-        <Animated.View style={[styles.sticky, { paddingTop: insets.top + 8, pointerEvents: 'none' }, headerStyle]}>
-          <BlurView intensity={50} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(15,14,12,0.6)' : 'rgba(251,248,243,0.7)' }]} />
-          <View style={styles.stickyRow}>
-            <View style={[styles.stickyIcon, { backgroundColor: cat.tint }]}>
-              <Ionicons name={cat.icon} size={14} color="#fff" />
+        <Animated.View style={[styles.sticky, { paddingTop: insets.top + 6, backgroundColor: c.surface, borderBottomColor: c.line, pointerEvents: 'none' }, headerStyle]}>
+          <View style={styles.stickyInner}>
+            <View style={styles.stickyRow}>
+              <View style={[styles.stickyIcon, { backgroundColor: cat.tint, borderColor: c.line }]}>
+                <Ionicons name={cat.icon} size={13} color={INK} />
+              </View>
+              <Text variant="label" numberOfLines={1} style={styles.flex}>
+                {lesson.title}
+              </Text>
             </View>
-            <Text variant="label" numberOfLines={1} style={styles.flex}>
-              {lesson.title}
-            </Text>
-            <StickyCountdown color={c.textSecondary} />
+            <View style={styles.segments}>
+              {CHAPTERS.map((name, i) => (
+                <Segment key={name} i={i} name={name} ys={ys} top={chaptersTop} scrollY={scrollY} viewport={height} color={cat.tint} />
+              ))}
+            </View>
           </View>
         </Animated.View>
       )}
 
-      <Confetti trigger={burst.n} originY={burst.y} colors={[...cat.gradient, '#FFFFFF', '#FFC94D', c.accent]} />
+      <Confetti trigger={burst.n} originY={burst.y} colors={[cat.tint, '#FFD21F', '#111110', '#FFFFFF']} />
+    </View>
+  );
+}
+
+function Segment({
+  i,
+  name,
+  ys,
+  top,
+  scrollY,
+  viewport,
+  color,
+}: {
+  i: number;
+  name: string;
+  ys: SharedValue<number[]>;
+  top: SharedValue<number>;
+  scrollY: SharedValue<number>;
+  viewport: number;
+  color: string;
+}) {
+  const c = useColors();
+  const fill = useAnimatedStyle(() => {
+    const start = top.value + ys.value[i];
+    const end = i < 5 ? top.value + ys.value[i + 1] : start + 400;
+    const read = scrollY.value + viewport * 0.45;
+    const k = end > start ? Math.min(1, Math.max(0, (read - start) / (end - start))) : 0;
+    return { width: `${k * 100}%` };
+  });
+  return (
+    <View style={styles.segWrap}>
+      <View style={[styles.seg, { borderColor: c.line }]}>
+        <Animated.View style={[styles.segFill, { backgroundColor: color }, fill]} />
+      </View>
+      <Text style={[styles.segLabel, { color: c.textSecondary }]} numberOfLines={1}>
+        {name}
+      </Text>
+    </View>
+  );
+}
+
+function TicketStat({ value, label }: { value: string; label: string }) {
+  const c = useColors();
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, { color: c.text }]}>{value}</Text>
+      <Text variant="mono" tone="textSecondary" numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -217,59 +283,51 @@ export default function TodayScreen() {
 function Countdown() {
   const now = useNow(1000);
   return (
-    <View style={styles.countdown}>
-      <Ionicons name="hourglass-outline" size={14} color="#fff" />
-      <Text variant="caption" tone="inverse">
-        Next spark in
-      </Text>
-      <RollingText text={formatCountdown(msUntilNextSpark(now))} height={18} style={styles.countdownText} />
+    <View style={[styles.countdown, { borderColor: INK }]}>
+      <Ionicons name="hourglass-outline" size={13} color={INK} />
+      <Text style={styles.countLabel}>Next page in</Text>
+      <RollingText text={formatCountdown(msUntilNextSpark(now))} height={16} style={styles.countText} />
     </View>
   );
-}
-
-function StickyCountdown({ color }: { color: string }) {
-  const now = useNow(1000);
-  return <RollingText text={formatCountdown(msUntilNextSpark(now))} height={16} style={{ ...styles.stickyTime, color }} />;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   inner: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', paddingHorizontal: Space.xl },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: Space.lg },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.pill },
-  teaser: { alignItems: 'center', marginTop: Space.lg },
+  header: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.sm, marginBottom: Space.xl },
+  square: { width: 40, height: 40, borderWidth: Stroke.bold, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  streak: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, borderWidth: Stroke.bold, borderRadius: Radius.md },
+  streakText: { fontFamily: Fonts.display, fontSize: 22, color: INK },
   countdown: {
     marginTop: Space.lg,
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radius.pill,
+    borderWidth: Stroke.line,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
   },
-  countdownText: { fontFamily: Fonts.bold, fontSize: 14, color: '#FFFFFF' },
-  liveRow: { marginTop: Space.xl, marginBottom: Space.sm },
-  stats: { flexDirection: 'row', gap: Space.sm },
+  countLabel: { fontFamily: Fonts.monoBold, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: INK },
+  countText: { fontFamily: Fonts.monoBold, fontSize: 13, color: INK },
+  ticket: { flexDirection: 'row', borderWidth: Stroke.bold, borderRadius: Radius.md, marginTop: Space.xl, paddingVertical: Space.md },
+  vr: { width: Stroke.line, marginVertical: 2 },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { fontFamily: Fonts.display, fontSize: 32, lineHeight: 34 },
+  done: { borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.lg, gap: Space.md },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  rateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: Space.md,
-  },
-  sticky: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 10, overflow: 'hidden' },
-  stickyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingHorizontal: Space.xl,
-    width: '100%',
-    maxWidth: MaxWidth,
-    alignSelf: 'center',
-  },
-  stickyIcon: { width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  stickyTime: { fontFamily: Fonts.semibold, fontSize: 13 },
+  stamp: { borderWidth: 2.5, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 4, transform: [{ rotate: '-6deg' }] },
+  stampText: { fontFamily: Fonts.display, fontSize: 24, lineHeight: 26, color: INK, textTransform: 'uppercase', letterSpacing: 1 },
+  rateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: Stroke.line, paddingTop: Space.md },
+  rateLabel: { fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', color: INK },
+  sticky: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 10, borderBottomWidth: Stroke.bold },
+  stickyInner: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', paddingHorizontal: Space.xl, gap: 8 },
+  stickyRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  stickyIcon: { width: 22, height: 22, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  segments: { flexDirection: 'row', gap: 4 },
+  segWrap: { flex: 1, gap: 3 },
+  seg: { height: 6, borderWidth: 1, borderRadius: 1, overflow: 'hidden' },
+  segFill: { height: '100%' },
+  segLabel: { fontFamily: Fonts.mono, fontSize: 8, letterSpacing: 0.5, textTransform: 'uppercase' },
 });

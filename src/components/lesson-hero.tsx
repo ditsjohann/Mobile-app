@@ -1,124 +1,81 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  FadeInDown,
-  FadeInUp,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 
-import { Categories, Fonts, Radius, Space } from '@/constants/theme';
-import type { Lesson } from '@/data/lessons';
-import { Particles } from './fx/particles';
+import { Categories, Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
+import type { Lesson } from '@/data/types';
+import { useColors } from '@/hooks/use-colors';
 import { Text } from './text';
 
-export function LessonHero({ lesson, spark, footer }: { lesson: Lesson; spark: number; footer?: ReactNode }) {
-  const cat = Categories[lesson.category];
-  const float = useSharedValue(0);
-  useEffect(() => {
-    float.value = withRepeat(withTiming(1, { duration: 4200, easing: Easing.inOut(Easing.sin) }), -1, true);
-    return () => cancelAnimation(float);
-  }, [float]);
-  const watermark = useAnimatedStyle(() => ({
-    transform: [{ translateY: -10 * float.value }, { rotate: `${-14 + float.value * 6}deg` }, { scale: 1 + float.value * 0.05 }],
-  }));
-
+/** Perforated top edge, like a page torn from a pad. */
+export function Perforation({ color }: { color: string }) {
   return (
-    <LinearGradient colors={cat.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
-      {/* depth: soft light pool + floating icon + rising sparks */}
-      <View style={styles.lightPool} />
-      <Animated.View style={[styles.watermark, watermark]}>
-        <Ionicons name={cat.icon} size={210} color="rgba(255,255,255,0.14)" />
-      </Animated.View>
-      <Particles count={16} height={360} />
-
-      <Animated.View entering={FadeInDown.duration(500)} style={styles.top}>
-        <View style={styles.chip}>
-          <Ionicons name={cat.icon} size={13} color="#fff" />
-          <Text variant="overline" tone="inverse">
-            {cat.label}
-          </Text>
-        </View>
-        <Text variant="overline" tone="inverse" style={{ opacity: 0.85 }}>
-          Spark #{spark}
-        </Text>
-      </Animated.View>
-
-      <View style={styles.titleWrap}>
-        {lesson.title.split(' ').map((word, i) => (
-          <Animated.Text
-            key={`${lesson.id}-${i}`}
-            entering={FadeInUp.delay(150 + i * 70).springify().damping(13)}
-            style={styles.word}>
-            {word}{' '}
-          </Animated.Text>
-        ))}
-      </View>
-      <Animated.View entering={FadeInUp.delay(250 + lesson.title.split(' ').length * 70).duration(500)}>
-        <Text variant="bodyMedium" tone="inverse" style={styles.hook}>
-          {lesson.hook}
-        </Text>
-        <View style={styles.meta}>
-          <Meta icon="time-outline" label={`${lesson.minutes} min`} />
-          <Meta icon="earth-outline" label="Same for everyone" />
-        </View>
-        {footer}
-      </Animated.View>
-    </LinearGradient>
+    <View style={styles.perf} pointerEvents="none">
+      {Array.from({ length: 26 }, (_, i) => (
+        <View key={i} style={[styles.hole, { backgroundColor: color }]} />
+      ))}
+    </View>
   );
 }
 
-function Meta({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) {
+/** The lesson as a flat poster: category color, huge condensed title, ink frame. */
+export function LessonHero({
+  lesson,
+  spark,
+  world,
+  footer,
+}: {
+  lesson: Lesson;
+  spark: number;
+  world?: boolean;
+  footer?: ReactNode;
+}) {
+  const c = useColors();
+  const cat = Categories[lesson.category];
+  const words = lesson.title.split(' ');
   return (
-    <View style={styles.metaItem}>
-      <Ionicons name={icon} size={14} color="rgba(255,255,255,0.9)" />
-      <Text variant="caption" tone="inverse" style={{ opacity: 0.92 }}>
-        {label}
-      </Text>
+    <View style={[styles.card, { backgroundColor: cat.tint, borderColor: c.line }]}>
+      <Perforation color={c.background} />
+      <View style={styles.top}>
+        <Text style={styles.mono}>№{spark} · {cat.label}</Text>
+        <View style={styles.iconBox}>
+          <Ionicons name={cat.icon} size={18} color={INK} />
+        </View>
+      </View>
+      <Ionicons name={cat.icon} size={150} color="rgba(17,17,16,0.08)" style={styles.watermark} />
+      <View style={styles.titleWrap}>
+        {words.map((w, i) => (
+          <Animated.Text key={`${lesson.id}-${i}`} entering={FadeInUp.delay(120 + i * 60).springify().damping(14)} style={styles.word}>
+            {w}{' '}
+          </Animated.Text>
+        ))}
+      </View>
+      <Animated.View entering={FadeInUp.delay(200 + words.length * 60).duration(400)}>
+        <Text variant="bodyMedium" tone="ink" style={styles.hook}>
+          {lesson.hook}
+        </Text>
+        <View style={[styles.meta, { borderTopColor: INK }]}>
+          <Text style={styles.mono}>{lesson.minutes} min</Text>
+          <Text style={styles.mono}>·</Text>
+          <Text style={styles.mono}>{world ? 'The world’s Spark' : `Everyone in ${cat.label}`}</Text>
+        </View>
+        {footer}
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: Radius.xl, padding: Space.xl, paddingTop: Space.lg, overflow: 'hidden', minHeight: 300 },
-  lightPool: {
-    position: 'absolute',
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    top: -140,
-    left: -90,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  watermark: { position: 'absolute', right: -40, bottom: -36 },
+  card: { borderRadius: Radius.md, borderWidth: Stroke.bold, padding: Space.xl, paddingTop: Space.xl + 4, overflow: 'hidden' },
+  perf: { position: 'absolute', top: -5, left: 6, right: 6, flexDirection: 'row', justifyContent: 'space-between' },
+  hole: { width: 9, height: 9, borderRadius: 5 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-  },
+  iconBox: { width: 34, height: 34, borderWidth: Stroke.line, borderColor: INK, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  watermark: { position: 'absolute', right: -24, bottom: -18 },
+  mono: { fontFamily: Fonts.monoBold, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', color: INK },
   titleWrap: { flexDirection: 'row', flexWrap: 'wrap', marginTop: Space.xxl },
-  word: {
-    fontFamily: Fonts.display,
-    fontSize: 38,
-    lineHeight: 44,
-    letterSpacing: -0.6,
-    color: '#FFFFFF',
-    textShadowColor: 'rgba(0,0,0,0.18)',
-    textShadowRadius: 12,
-    textShadowOffset: { width: 0, height: 4 },
-  },
-  hook: { marginTop: Space.sm, opacity: 0.95, maxWidth: 440 },
-  meta: { flexDirection: 'row', gap: Space.lg, marginTop: Space.xl, flexWrap: 'wrap' },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  word: { fontFamily: Fonts.display, fontSize: 52, lineHeight: 50, letterSpacing: 0.2, color: INK, textTransform: 'uppercase' },
+  hook: { marginTop: Space.md, maxWidth: 460, fontSize: 16, lineHeight: 23 },
+  meta: { flexDirection: 'row', gap: Space.sm, marginTop: Space.lg, paddingTop: Space.md, borderTopWidth: Stroke.line, flexWrap: 'wrap' },
 });

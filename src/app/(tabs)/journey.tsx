@@ -4,18 +4,18 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Flame } from '@/components/flame';
-import { StreakRing } from '@/components/fx/streak-ring';
+import { KipSays } from '@/components/mascot';
 import { Avatar } from '@/components/post-item';
 import { Screen } from '@/components/screen';
-import { Stat } from '@/components/stat';
 import { Text } from '@/components/text';
-import { Categories, Fonts, Radius, Space, type CategoryId } from '@/constants/theme';
+import { Categories, Fonts, INK, Radius, Space, Stroke, type CategoryId } from '@/constants/theme';
 import { useApp } from '@/hooks/use-app';
 import { useColors } from '@/hooks/use-colors';
 import { useToday } from '@/hooks/use-today';
-import { addDays, dateFromKey, dayIndex, formatDay, lessonForDay } from '@/lib/daily';
+import { addDays, dateFromKey, dayIndex, formatDay, lessonById, sparkFor } from '@/lib/daily';
 
 const WEEKS = 5;
 const MILESTONES = [3, 7, 14, 30, 60, 100, 365];
@@ -27,8 +27,8 @@ export default function JourneyScreen() {
   const [editing, setEditing] = useState(false);
   const total = Object.keys(app.learned).length;
   const goal = MILESTONES.find((m) => m > app.streak) ?? app.streak + 1;
+  const lessonOn = (d: string) => lessonById(app.history[d]) ?? sparkFor(d, app.prefs).lesson;
 
-  // Calendar grid: Monday-first weeks, the last row containing today.
   const grid = useMemo(() => {
     const weekday = (dateFromKey(today).getUTCDay() + 6) % 7; // Mon=0
     const start = addDays(today, -weekday - (WEEKS - 1) * 7);
@@ -36,83 +36,126 @@ export default function JourneyScreen() {
     return Array.from({ length: WEEKS }, (_, r) => days.slice(r * 7, r * 7 + 7));
   }, [today]);
 
-  const past = useMemo(
-    () => Array.from({ length: 14 }, (_, i) => addDays(today, -(i + 1))).filter((d) => dayIndex(d) >= 0),
-    [today],
-  );
+  const past = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, -(i + 1))).filter((d) => dayIndex(d) >= 0), [today]);
 
   const byCategory = useMemo(() => {
     const counts = {} as Record<CategoryId, number>;
     for (const d of Object.keys(app.learned)) {
-      const cat = lessonForDay(d).category;
-      counts[cat] = (counts[cat] ?? 0) + 1;
+      const l = lessonById(app.history[d]);
+      if (l) counts[l.category] = (counts[l.category] ?? 0) + 1;
     }
     return counts;
-  }, [app.learned]);
+  }, [app.learned, app.history]);
 
   return (
-    <Screen aurora={[c.accent, '#8A5BFF', '#FFC94D']}>
-      <Animated.View entering={FadeInDown.duration(500)}>
-        <Text variant="title" style={{ marginBottom: Space.lg }}>
+    <Screen>
+      <Animated.View entering={FadeInDown.duration(400)}>
+        <Text variant="display" style={{ fontSize: 40, lineHeight: 40, marginBottom: Space.xl }}>
           Your journey
         </Text>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(80).springify().damping(15)}>
-        <Card style={styles.profile}>
-          <Avatar name={app.name} size={56} />
-          <View style={{ flex: 1 }}>
-            {editing ? (
-              <TextInput
-                autoFocus
-                value={app.name}
-                onChangeText={app.setName}
-                onBlur={() => setEditing(false)}
-                onSubmitEditing={() => setEditing(false)}
-                maxLength={40}
-                style={[styles.nameInput, { color: c.text, borderColor: c.accent }]}
-              />
-            ) : (
-              <Pressable onPress={() => setEditing(true)} style={styles.nameRow} accessibilityLabel="Edit display name">
-                <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {app.name}
-                </Text>
-                <Ionicons name="pencil" size={14} color={c.textMuted} />
-              </Pressable>
-            )}
-            <Text variant="caption" tone="textSecondary">
-              {app.mode === 'live' ? 'Connected · learning with the world' : 'Demo mode · saved on this device'}
+      <Card variant="ink" offset={5} style={styles.profile}>
+        <Avatar name={app.name} size={52} />
+        <View style={{ flex: 1 }}>
+          {editing ? (
+            <TextInput
+              autoFocus
+              value={app.name}
+              onChangeText={app.setName}
+              onBlur={() => setEditing(false)}
+              onSubmitEditing={() => setEditing(false)}
+              maxLength={40}
+              style={[styles.nameInput, { color: c.text, borderColor: c.line }]}
+            />
+          ) : (
+            <Pressable onPress={() => setEditing(true)} style={styles.nameRow} accessibilityLabel="Edit display name">
+              <Text variant="title" numberOfLines={1} style={{ fontSize: 26, lineHeight: 28, flexShrink: 1 }}>
+                {app.name}
+              </Text>
+              <Ionicons name="pencil" size={14} color={c.textMuted} />
+            </Pressable>
+          )}
+          <Text variant="mono" tone="textSecondary">
+            {app.mode === 'live' ? 'Learning with the world' : 'Demo · saved on this device'}
+          </Text>
+        </View>
+      </Card>
+
+      {/* Streak */}
+      <Animated.View entering={ZoomIn.delay(120).springify().damping(15)} style={[styles.streakCard, { borderColor: c.line, backgroundColor: c.accent }]}>
+        <View style={styles.streakTop}>
+          <View>
+            <Text variant="overline" tone="ink">
+              Current streak
+            </Text>
+            <View style={styles.streakNum}>
+              <Text style={styles.bigNum}>{app.streak}</Text>
+              <Flame size={34} color={INK} lit={app.streak > 0} />
+            </View>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Text variant="overline" tone="ink">
+              Best {app.bestStreak}
+            </Text>
+            <Text variant="overline" tone="ink">
+              Learned {total}
+            </Text>
+            <Text variant="overline" tone="ink">
+              Topics {Object.keys(byCategory).length}/9
             </Text>
           </View>
-        </Card>
-      </Animated.View>
-
-      <Animated.View entering={ZoomIn.delay(160).springify().damping(14)} style={styles.ringWrap}>
-        <StreakRing progress={app.streak / goal} colors={[c.accent, '#FFC94D']} size={176} stroke={14}>
-          <Flame size={30} color={c.accent} lit={app.streak > 0} />
-          <Text variant="display" style={{ fontSize: 40, lineHeight: 46 }}>
-            {app.streak}
-          </Text>
-          <Text variant="caption" tone="textSecondary">
-            day streak
-          </Text>
-        </StreakRing>
-        <Text variant="caption" tone="textSecondary" style={{ marginTop: Space.md }}>
-          {goal - app.streak} more {goal - app.streak === 1 ? 'day' : 'days'} to your {goal}-day milestone
+        </View>
+        <View style={styles.milestone}>
+          {Array.from({ length: goal }, (_, i) => (
+            <View key={i} style={[styles.mCell, { borderColor: INK, backgroundColor: i < app.streak ? INK : 'transparent' }]} />
+          ))}
+        </View>
+        <Text variant="mono" tone="ink">
+          {goal - app.streak} {goal - app.streak === 1 ? 'day' : 'days'} to your {goal}-day milestone
         </Text>
       </Animated.View>
 
-      <View style={styles.stats}>
-        <Stat index={0} icon="ribbon" value={app.bestStreak} label="best streak" color={c.star} />
-        <Stat index={1} icon="checkmark-done" value={total} label="learned" color={c.success} />
-        <Stat index={2} icon="compass" value={Object.keys(byCategory).length} label="categories" color="#8A5BFF" />
+      <View style={{ marginTop: Space.xl }}>
+        <KipSays mood={app.streak > 0 ? 'happy' : 'sleep'}>
+          {app.streak > 0 ? `${app.streak} ${app.streak === 1 ? 'day' : 'days'} in a row. I’m glowing!` : 'Wake me up with today’s Spark!'}
+        </KipSays>
       </View>
 
+      {/* Mix */}
+      <Section title="Your mix" />
+      <Card style={{ gap: Space.md }}>
+        {app.prefs.mode === 'world' || app.prefs.topics.length === 0 ? (
+          <View style={styles.mixRow}>
+            <Ionicons name="dice" size={22} color={c.text} />
+            <View style={{ flex: 1 }}>
+              <Text variant="label">Surprise me</Text>
+              <Text variant="caption" tone="textSecondary">
+                A random topic every day, the same for everyone.
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.chips}>
+            {app.prefs.topics.map((id) => (
+              <View key={id} style={[styles.chip, { borderColor: c.line, backgroundColor: Categories[id].tint }]}>
+                <Ionicons name={Categories[id].icon} size={13} color={INK} />
+                <Text variant="mono" tone="ink">
+                  {Categories[id].label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+        <Button label="Change mix" icon="options" compact variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/mix')} />
+      </Card>
+
+      {/* Calendar */}
       <Section title="Last 5 weeks" />
       <Card style={{ gap: 6 }}>
         <View style={styles.gridRow}>
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-            <Text key={i} variant="caption" tone="textMuted" style={styles.weekday}>
+            <Text key={i} variant="mono" tone="textMuted" style={styles.weekday}>
               {d}
             </Text>
           ))}
@@ -122,21 +165,21 @@ export default function JourneyScreen() {
             {row.map((d, i) => {
               const future = d > today;
               const isToday = d === today;
-              const done = Boolean(app.learned[d]);
-              const tint = Categories[lessonForDay(d).category].tint;
+              const learnedL = app.learned[d] ? lessonById(app.history[d]) : undefined;
               return (
                 <Animated.View
                   key={d}
-                  entering={ZoomIn.delay(200 + (r * 7 + i) * 14).springify().damping(14)}
+                  entering={ZoomIn.delay(150 + (r * 7 + i) * 12).springify().damping(15)}
                   style={[
                     styles.cell,
                     {
-                      backgroundColor: done ? tint : future || dayIndex(d) < 0 ? 'transparent' : c.surfaceAlt,
-                      borderColor: isToday ? c.accent : future ? c.border : 'transparent',
-                      opacity: future ? 0.35 : 1,
+                      backgroundColor: learnedL ? Categories[learnedL.category].tint : future || dayIndex(d) < 0 ? 'transparent' : c.surfaceAlt,
+                      borderColor: isToday || learnedL ? c.line : future ? c.border : 'transparent',
+                      borderWidth: isToday ? Stroke.bold : Stroke.line,
+                      opacity: future ? 0.4 : 1,
                     },
                   ]}>
-                  {done && <Ionicons name="checkmark" size={12} color="#fff" />}
+                  <Text style={[styles.cellNum, { color: learnedL ? INK : c.textMuted }]}>{dateFromKey(d).getUTCDate()}</Text>
                 </Animated.View>
               );
             })}
@@ -149,13 +192,10 @@ export default function JourneyScreen() {
           <Section title="What you’ve explored" />
           <View style={styles.chips}>
             {(Object.keys(byCategory) as CategoryId[]).map((id, i) => (
-              <Animated.View
-                key={id}
-                entering={FadeInRight.delay(i * 60).springify()}
-                style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }]}>
-                <Ionicons name={Categories[id].icon} size={14} color={Categories[id].tint} />
-                <Text variant="caption">
-                  {Categories[id].label} · {byCategory[id]}
+              <Animated.View key={id} entering={FadeInRight.delay(i * 60).springify()} style={[styles.chip, { borderColor: c.line, backgroundColor: c.surface }]}>
+                <View style={[styles.dot, { backgroundColor: Categories[id].tint, borderColor: c.line }]} />
+                <Text variant="mono">
+                  {Categories[id].label} × {byCategory[id]}
                 </Text>
               </Animated.View>
             ))}
@@ -171,36 +211,35 @@ export default function JourneyScreen() {
           </Text>
         )}
         {past.map((d, i) => {
-          const l = lessonForDay(d);
+          const l = lessonOn(d);
           const cat = Categories[l.category];
           return (
-            <Animated.View key={d} entering={FadeInDown.delay(300 + i * 40).duration(400)}>
+            <Animated.View key={d} entering={FadeInDown.delay(250 + i * 35).duration(350)}>
               <Pressable
-                onPress={() => router.push({ pathname: '/lesson/[day]', params: { day: d } })}
+                onPress={() => router.push({ pathname: '/lesson/[day]', params: { day: d, id: l.id } })}
                 style={({ pressed }) => [
                   styles.pastRow,
-                  {
-                    borderBottomColor: c.border,
-                    borderBottomWidth: i === past.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                    opacity: pressed ? 0.6 : 1,
-                    transform: [{ scale: pressed ? 0.98 : 1 }],
-                  },
+                  { borderBottomColor: c.border, borderBottomWidth: i === past.length - 1 ? 0 : Stroke.hair, opacity: pressed ? 0.6 : 1 },
                 ]}>
-                <View style={[styles.pastIcon, { backgroundColor: cat.tint }]}>
-                  <Ionicons name={cat.icon} size={16} color="#fff" />
+                <View style={[styles.pastIcon, { backgroundColor: cat.tint, borderColor: c.line }]}>
+                  <Ionicons name={cat.icon} size={15} color={INK} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text variant="label" numberOfLines={1}>
                     {l.title}
                   </Text>
-                  <Text variant="caption" tone="textMuted">
+                  <Text variant="mono" tone="textMuted">
                     {formatDay(d, { weekday: 'short', month: 'short' })}
                   </Text>
                 </View>
                 {app.learned[d] ? (
-                  <Ionicons name="checkmark-circle" size={20} color={c.success} />
+                  <View style={[styles.miniStamp, { borderColor: c.success }]}>
+                    <Text variant="mono" tone="success">
+                      Learned
+                    </Text>
+                  </View>
                 ) : (
-                  <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+                  <Ionicons name="arrow-forward" size={16} color={c.textMuted} />
                 )}
               </Pressable>
             </Animated.View>
@@ -212,32 +251,38 @@ export default function JourneyScreen() {
 }
 
 function Section({ title }: { title: string }) {
+  const c = useColors();
   return (
-    <Text variant="overline" tone="textSecondary" style={{ marginTop: Space.xxl, marginBottom: Space.md }}>
-      {title}
-    </Text>
+    <View style={styles.section}>
+      <Text variant="title" style={{ fontSize: 22, lineHeight: 24 }}>
+        {title}
+      </Text>
+      <View style={[styles.rule, { backgroundColor: c.line }]} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  nameInput: { fontFamily: Fonts.semibold, fontSize: 17, borderBottomWidth: 2, paddingVertical: 2 },
-  ringWrap: { alignItems: 'center', marginTop: Space.xxl, marginBottom: Space.lg },
-  stats: { flexDirection: 'row', gap: Space.sm, marginTop: Space.md },
-  gridRow: { flexDirection: 'row', gap: 6 },
+  nameInput: { fontFamily: Fonts.display, fontSize: 24, borderBottomWidth: 2, paddingVertical: 2, textTransform: 'uppercase' },
+  streakCard: { marginTop: Space.xl, borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.lg, gap: Space.md },
+  streakTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  streakNum: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bigNum: { fontFamily: Fonts.display, fontSize: 84, lineHeight: 80, color: INK },
+  milestone: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  mCell: { width: 22, height: 22, borderWidth: Stroke.line, borderRadius: 1 },
+  section: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.xxl, marginBottom: Space.md },
+  rule: { flex: 1, height: Stroke.bold },
+  mixRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  gridRow: { flexDirection: 'row', gap: 5 },
   weekday: { flex: 1, textAlign: 'center' },
-  cell: { flex: 1, height: 34, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  cell: { flex: 1, height: 36, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  cellNum: { fontFamily: Fonts.mono, fontSize: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-  },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.sm, borderWidth: Stroke.line },
+  dot: { width: 10, height: 10, borderWidth: 1, borderRadius: 1 },
   pastRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.md },
-  pastIcon: { width: 34, height: 34, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  pastIcon: { width: 32, height: 32, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  miniStamp: { borderWidth: Stroke.line, borderRadius: Radius.sm, paddingHorizontal: 6, paddingVertical: 2, transform: [{ rotate: '-3deg' }] },
 });

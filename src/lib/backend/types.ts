@@ -2,9 +2,16 @@ import type { DayKey } from '@/lib/daily';
 
 export type PostKind = 'discussion' | 'review';
 
+/** A discussion room: one lesson on one day. */
+export interface SparkKey {
+  day: DayKey;
+  lessonId: string;
+}
+
 export interface Post {
   id: string;
   day: DayKey;
+  lessonId: string;
   kind: PostKind;
   body: string;
   rating: number | null;
@@ -26,6 +33,7 @@ export interface DayStats {
 
 export interface NewPost {
   day: DayKey;
+  lessonId: string;
   kind: PostKind;
   body: string;
   rating: number | null;
@@ -37,11 +45,11 @@ export interface Backend {
   mode: 'demo' | 'live';
   /** Signs in (anonymously for live) and returns the user id. */
   init(): Promise<string>;
-  listPosts(day: DayKey): Promise<Post[]>;
+  listPosts(key: SparkKey): Promise<Post[]>;
   createPost(input: NewPost): Promise<void>;
   toggleLike(post: Post): Promise<void>;
-  markLearned(day: DayKey): Promise<void>;
-  getStats(day: DayKey): Promise<DayStats>;
-  /** Calls `onChange` whenever anything for that day changes. Returns unsubscribe. */
-  subscribe(day: DayKey, onChange: () => void): () => void;
+  markLearned(key: SparkKey): Promise<void>;
+  getStats(key: SparkKey): Promise<DayStats>;
+  /** Calls `onChange` whenever anything in that room changes. Returns unsubscribe. */
+  subscribe(key: SparkKey, onChange: () => void): () => void;
 }

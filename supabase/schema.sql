@@ -5,6 +5,7 @@
 create table if not exists public.posts (
   id          uuid primary key default gen_random_uuid(),
   day         date not null,
+  lesson_id   text not null check (char_length(lesson_id) between 1 and 64),
   kind        text not null check (kind in ('discussion', 'review')),
   body        text not null check (char_length(body) between 1 and 1000),
   rating      smallint check (rating between 1 and 5),
@@ -14,7 +15,7 @@ create table if not exists public.posts (
   created_at  timestamptz not null default now(),
   constraint review_needs_rating check (kind <> 'review' or rating is not null)
 );
-create index if not exists posts_day_created_idx on public.posts (day, created_at desc);
+create index if not exists posts_room_created_idx on public.posts (day, lesson_id, created_at desc);
 
 create table if not exists public.post_likes (
   post_id uuid not null references public.posts (id) on delete cascade,
@@ -24,9 +25,10 @@ create table if not exists public.post_likes (
 
 create table if not exists public.completions (
   day        date not null,
+  lesson_id  text not null,
   user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
-  primary key (day, user_id)
+  primary key (day, lesson_id, user_id)
 );
 
 -- Keep posts.likes in sync (runs as owner so clients can't edit counts directly).
@@ -45,15 +47,15 @@ drop trigger if exists post_likes_count on public.post_likes;
 create trigger post_likes_count after insert or delete on public.post_likes
   for each row execute function public.sync_like_count();
 
--- Aggregate stats for a day.
-create or replace function public.day_stats(d date)
+-- Aggregate stats for one lesson on one day (a "room").
+create or replace function public.day_stats(d date, l text)
 returns table (learners bigint, rating_avg numeric, rating_count bigint, posts bigint)
 language sql stable security definer set search_path = public as $$
   select
-    (select count(*) from completions where day = d),
-    (select round(avg(rating)::numeric, 2) from posts where day = d and kind = 'review'),
-    (select count(*) from posts where day = d and kind = 'review'),
-    (select count(*) from posts where day = d);
+    (select count(*) from completions where day = d and lesson_id = l),
+    (select round(avg(rating)::numeric, 2) from posts where day = d and lesson_id = l and kind = 'review'),
+    (select count(*) from posts where day = d and lesson_id = l and kind = 'review'),
+    (select count(*) from posts where day = d and lesson_id = l);
 $$;
 
 -- Row level security -------------------------------------------------------
@@ -66,7 +68,7 @@ create policy "posts readable"       on public.posts       for select using (tru
 create policy "likes readable"       on public.post_likes  for select using (true);
 create policy "completions readable" on public.completions for select using (true);
 
--- You can only post as yourself, and only about today's (UTC) Spark.
+-- You can only post as yourself, and only about a lesson from today (UTC).
 create policy "post own, today only" on public.posts for insert
   with check (author_id = auth.uid() and day = (now() at time zone 'utc')::date and likes = 0);
 create policy "delete own posts" on public.posts for delete using (author_id = auth.uid());

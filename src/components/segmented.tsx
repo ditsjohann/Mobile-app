@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Radius, Space } from '@/constants/theme';
+import { Fonts, INK, Radius, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
 import { Text } from './text';
 
@@ -15,8 +15,8 @@ export function Segmented<T extends string>({
 }) {
   const c = useColors();
   return (
-    <View style={[styles.wrap, { backgroundColor: c.surfaceAlt }]}>
-      {options.map((o) => {
+    <View style={[styles.wrap, { borderColor: c.line, backgroundColor: c.surface }]}>
+      {options.map((o, i) => {
         const active = o.value === value;
         return (
           <Pressable
@@ -24,10 +24,12 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(o.value)}
-            style={[styles.item, active && [styles.active, { backgroundColor: c.surface }]]}>
-            <Text variant="label" tone={active ? 'text' : 'textSecondary'}>
-              {o.label}
-            </Text>
+            style={[
+              styles.item,
+              i > 0 && { borderLeftWidth: Stroke.line, borderLeftColor: c.line },
+              active && { backgroundColor: c.accent },
+            ]}>
+            <Text style={[styles.label, { color: active ? INK : c.textSecondary }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -36,13 +38,7 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4 },
-  item: { flex: 1, alignItems: 'center', paddingVertical: Space.sm + 2, borderRadius: Radius.pill },
-  active: {
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
+  wrap: { flexDirection: 'row', borderWidth: Stroke.bold, borderRadius: Radius.md, overflow: 'hidden' },
+  item: { flex: 1, alignItems: 'center', paddingVertical: 11 },
+  label: { fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' },
 });

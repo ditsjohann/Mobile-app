@@ -1,13 +1,24 @@
-import { LESSONS, type Lesson } from '@/data/lessons';
+import { CATEGORY_IDS, type CategoryId } from '@/constants/theme';
+import { LESSONS, LESSON_BY_ID } from '@/data/lessons';
+import type { Lesson } from '@/data/types';
 
 /**
- * Every person on Earth sees the same Spark at the same moment.
- * We use UTC days so the switch happens simultaneously worldwide.
+ * Every lesson of a day is shared: anyone learning History today gets the
+ * same History lesson, and the world's Spark is one of those. We use UTC days
+ * so the switch happens at the same moment worldwide.
  */
 const DAY_MS = 86_400_000;
 const LAUNCH_UTC = Date.UTC(2026, 0, 1); // Spark #1
 
 export type DayKey = string; // "YYYY-MM-DD" (UTC)
+
+export interface Prefs {
+  /** 'world' = totally random, the same Spark as everyone; 'mix' = your chosen topics */
+  mode: 'world' | 'mix';
+  topics: CategoryId[];
+}
+
+export const DEFAULT_PREFS: Prefs = { mode: 'world', topics: [] };
 
 export function dayKeyFor(date: Date = new Date()): DayKey {
   return date.toISOString().slice(0, 10);
@@ -34,7 +45,7 @@ export function msUntilNextSpark(now: number = Date.now()): number {
   return DAY_MS - (now % DAY_MS);
 }
 
-// Small deterministic PRNG (mulberry32) — identical on every device.
+// Deterministic PRNG (mulberry32): identical on every device.
 function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -46,29 +57,72 @@ function mulberry32(seed: number) {
   };
 }
 
-const cycleCache = new Map<number, Lesson[]>();
-
-/** Lessons are shuffled once per cycle, so nothing repeats until all have been shown. */
-function cycleOrder(cycle: number): Lesson[] {
-  let order = cycleCache.get(cycle);
-  if (!order) {
-    const rand = mulberry32(0x5a4c + cycle * 7919);
-    order = [...LESSONS].sort((a, b) => a.id.localeCompare(b.id));
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    cycleCache.set(cycle, order);
-  }
-  return order;
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
-export function lessonForDay(key: DayKey): Lesson {
-  const idx = dayIndex(key);
-  const n = LESSONS.length;
-  const cycle = Math.floor(idx / n);
-  const pos = ((idx % n) + n) % n;
-  return cycleOrder(cycle)[pos];
+function shuffled<T>(items: T[], seed: number): T[] {
+  const rand = mulberry32(seed);
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+const cache = new Map<string, unknown[]>();
+function cycle<T>(key: string, items: T[], cycleNo: number): T[] {
+  const k = `${key}:${cycleNo}`;
+  let v = cache.get(k) as T[] | undefined;
+  if (!v) {
+    v = shuffled(items, hash(key) + cycleNo * 7919);
+    cache.set(k, v);
+  }
+  return v;
+}
+
+function pick<T>(key: string, items: T[], idx: number): T {
+  const n = items.length;
+  return cycle(key, items, Math.floor(idx / n))[((idx % n) + n) % n];
+}
+
+const BY_CATEGORY = Object.fromEntries(
+  CATEGORY_IDS.map((c) => [c, LESSONS.filter((l) => l.category === c).sort((a, b) => a.id.localeCompare(b.id))]),
+) as Record<CategoryId, Lesson[]>;
+
+/** The lesson everyone learning `category` gets on `day`. No repeats until the category is exhausted. */
+export function lessonFor(category: CategoryId, day: DayKey): Lesson {
+  return pick(`cat:${category}`, BY_CATEGORY[category], dayIndex(day));
+}
+
+/** The world's Spark: a random topic each day, the same for everyone. */
+export function worldCategory(day: DayKey): CategoryId {
+  return pick('world', CATEGORY_IDS, dayIndex(day));
+}
+
+export function worldLesson(day: DayKey): Lesson {
+  return lessonFor(worldCategory(day), day);
+}
+
+/**
+ * The Spark for someone with these preferences. If the world's topic is in
+ * your mix, you get the world's Spark; otherwise your topics take turns.
+ */
+export function sparkFor(day: DayKey, prefs: Prefs): { lesson: Lesson; world: boolean } {
+  const world = worldCategory(day);
+  if (prefs.mode === 'world' || prefs.topics.length === 0 || prefs.topics.includes(world)) {
+    return { lesson: lessonFor(world, day), world: true };
+  }
+  const topics = CATEGORY_IDS.filter((c) => prefs.topics.includes(c));
+  const cat = topics[((dayIndex(day) % topics.length) + topics.length) % topics.length];
+  return { lesson: lessonFor(cat, day), world: false };
+}
+
+export function lessonById(id: string | undefined): Lesson | undefined {
+  return id ? LESSON_BY_ID[id] : undefined;
 }
 
 export function formatDay(key: DayKey, opts: Intl.DateTimeFormatOptions = {}) {

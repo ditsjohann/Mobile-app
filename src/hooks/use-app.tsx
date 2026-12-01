@@ -1,10 +1,10 @@
-import { storage as AsyncStorage } from '@/lib/storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { backend } from '@/lib/backend';
-import { addDays, dayKeyFor, type DayKey } from '@/lib/daily';
+import { addDays, dayKeyFor, DEFAULT_PREFS, type DayKey, type Prefs } from '@/lib/daily';
+import { storage } from '@/lib/storage';
 
-const PROFILE_KEY = 'spark:profile:v1';
+const PROFILE_KEY = 'spark:profile:v2';
 
 const ADJ = ['Curious', 'Bright', 'Bold', 'Gentle', 'Swift', 'Clever', 'Sunny', 'Brave', 'Witty', 'Calm'];
 const ANIMAL = ['Otter', 'Falcon', 'Panda', 'Fox', 'Heron', 'Lynx', 'Koala', 'Orca', 'Gecko', 'Wren'];
@@ -13,13 +13,33 @@ const randomName = () =>
 
 interface Profile {
   name: string;
-  /** dayKey -> ISO timestamp when learned */
+  onboarded: boolean;
+  prefs: Prefs;
+  /** dayKey -> ISO time learned */
   learned: Record<DayKey, string>;
+  /** dayKey -> lesson id you learned (keeps today stable if you change your mix) */
+  history: Record<DayKey, string>;
   /** dayKey -> your star rating */
   ratings: Record<DayKey, number>;
-  /** days whose sealed card you've opened */
+  /** days whose page you've torn off */
   revealed: Record<DayKey, true>;
+  /** `${day}:${lessonId}` -> your written answer */
+  notes: Record<string, string>;
+  /** `${day}:${lessonId}` -> quiz score */
+  scores: Record<string, number>;
 }
+
+const EMPTY: Profile = {
+  name: '',
+  onboarded: false,
+  prefs: DEFAULT_PREFS,
+  learned: {},
+  history: {},
+  ratings: {},
+  revealed: {},
+  notes: {},
+  scores: {},
+};
 
 interface AppState extends Profile {
   ready: boolean;
@@ -29,16 +49,20 @@ interface AppState extends Profile {
   streak: number;
   bestStreak: number;
   setName(name: string): void;
-  markLearned(day: DayKey): Promise<void>;
+  setPrefs(prefs: Prefs): void;
+  finishOnboarding(prefs: Prefs): void;
+  markLearned(day: DayKey, lessonId: string): Promise<void>;
   rememberRating(day: DayKey, rating: number): void;
   reveal(day: DayKey): void;
+  saveNote(key: string, text: string): void;
+  saveScore(key: string, score: number): void;
 }
 
 const Ctx = createContext<AppState | null>(null);
 
 function computeStreaks(learned: Record<DayKey, string>, today: DayKey) {
   const days = new Set(Object.keys(learned));
-  // Current streak counts back from today (or yesterday, so it isn't “lost” before you open the app).
+  // Counts back from today (or yesterday, so it isn't "lost" before you open the app).
   let cursor = days.has(today) ? today : addDays(today, -1);
   let streak = 0;
   while (days.has(cursor)) {
@@ -47,7 +71,7 @@ function computeStreaks(learned: Record<DayKey, string>, today: DayKey) {
   }
   let best = 0;
   for (const d of days) {
-    if (days.has(addDays(d, -1))) continue; // not the start of a run
+    if (days.has(addDays(d, -1))) continue;
     let len = 0;
     let c = d;
     while (days.has(c)) {
@@ -60,7 +84,7 @@ function computeStreaks(learned: Record<DayKey, string>, today: DayKey) {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile>({ name: '', learned: {}, ratings: {}, revealed: {} });
+  const [profile, setProfile] = useState<Profile>(EMPTY);
   const [ready, setReady] = useState(false);
   const [userId, setUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -68,16 +92,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(PROFILE_KEY);
+        const raw = await storage.getItem(PROFILE_KEY);
         const saved: Partial<Profile> = raw ? JSON.parse(raw) : {};
-        setProfile({
-          name: saved.name || randomName(),
-          learned: saved.learned ?? {},
-          ratings: saved.ratings ?? {},
-          revealed: saved.revealed ?? {},
-        });
+        setProfile({ ...EMPTY, ...saved, name: saved.name || randomName() });
       } catch {
-        setProfile((p) => ({ ...p, name: p.name || randomName() }));
+        setProfile({ ...EMPTY, name: randomName() });
       }
       try {
         setUserId(await backend.init());
@@ -89,15 +108,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile)).catch(() => {});
+    if (ready) storage.setItem(PROFILE_KEY, JSON.stringify(profile)).catch(() => {});
   }, [profile, ready]);
 
-  const markLearned = useCallback(async (day: DayKey) => {
-    setProfile((p) => (p.learned[day] ? p : { ...p, learned: { ...p.learned, [day]: new Date().toISOString() } }));
+  const markLearned = useCallback(async (day: DayKey, lessonId: string) => {
+    setProfile((p) =>
+      p.learned[day]
+        ? p
+        : { ...p, learned: { ...p.learned, [day]: new Date().toISOString() }, history: { ...p.history, [day]: lessonId } },
+    );
     try {
-      await backend.markLearned(day);
+      await backend.markLearned({ day, lessonId });
     } catch {
-      // Progress is kept locally; the global counter will just miss this one.
+      // Progress is kept locally; the global counter just misses this one.
     }
   }, []);
 
@@ -111,9 +134,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       mode: backend.mode,
       error,
       setName: (name) => setProfile((p) => ({ ...p, name: name.slice(0, 40) })),
+      setPrefs: (prefs) => setProfile((p) => ({ ...p, prefs })),
+      finishOnboarding: (prefs) => setProfile((p) => ({ ...p, prefs, onboarded: true })),
       markLearned,
       rememberRating: (day, rating) => setProfile((p) => ({ ...p, ratings: { ...p.ratings, [day]: rating } })),
       reveal: (day) => setProfile((p) => ({ ...p, revealed: { ...p.revealed, [day]: true } })),
+      saveNote: (key, text) => setProfile((p) => ({ ...p, notes: { ...p.notes, [key]: text } })),
+      saveScore: (key, score) => setProfile((p) => ({ ...p, scores: { ...p.scores, [key]: score } })),
     };
   }, [profile, ready, userId, error, markLearned]);
 

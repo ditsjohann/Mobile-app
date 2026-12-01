@@ -1,88 +1,68 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Radius } from '@/constants/theme';
+import { Fonts, INK, Radius, Stroke } from '@/constants/theme';
+import { useColors } from '@/hooks/use-colors';
 import { Text } from '../text';
 
 const HOLD_MS = 1100;
+const OFFSET = 5;
 
-/** Press-and-hold to confirm: a liquid fill sweeps across, then fires `onComplete`. */
-export function HoldButton({ label, colors, onComplete }: { label: string; colors: [string, string]; onComplete: () => void }) {
+/** Press-and-hold to confirm: the color floods across, then fires `onComplete`. */
+export function HoldButton({ label, color, onComplete }: { label: string; color: string; onComplete: () => void }) {
+  const c = useColors();
+  const [w, setW] = useState(0);
   const progress = useSharedValue(0);
-  const press = useSharedValue(1);
-  const glow = useSharedValue(0);
-
-  useEffect(() => {
-    glow.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true);
-    return () => cancelAnimation(glow);
-  }, [glow]);
-
-  const haptic = (kind: 'start' | 'done') => {
-    if (Platform.OS === 'web') return;
-    if (kind === 'start') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  };
+  const press = useSharedValue(0);
 
   const done = () => {
-    haptic('done');
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     onComplete();
   };
-
   const onPressIn = () => {
-    haptic('start');
-    press.value = withSpring(0.96);
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    press.value = withSpring(1, { damping: 20, stiffness: 400 });
     progress.value = withTiming(1, { duration: HOLD_MS, easing: Easing.inOut(Easing.quad) }, (finished) => {
       if (finished) scheduleOnRN(done);
     });
   };
   const onPressOut = () => {
-    press.value = withSpring(1);
-    if (progress.value < 1) progress.value = withTiming(0, { duration: 300 });
+    press.value = withSpring(0);
+    if (progress.value < 1) progress.value = withTiming(0, { duration: 280 });
   };
 
-  const wrap = useAnimatedStyle(() => ({ transform: [{ scale: press.value }] }));
+  const face = useAnimatedStyle(() => ({ transform: [{ translateX: press.value * OFFSET }, { translateY: press.value * OFFSET }] }));
   const fill = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
-  const halo = useAnimatedStyle(() => ({
-    shadowOpacity: 0.35 + glow.value * 0.4,
-    shadowRadius: 10 + glow.value * 14,
-  }));
 
   return (
-    <Pressable onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel={label}>
-      <Animated.View style={[styles.halo, { shadowColor: colors[1] }, halo, wrap]}>
-        <View style={styles.btn}>
-          <LinearGradient colors={['#1B1A17', '#2E2B26']} style={StyleSheet.absoluteFill} />
-          <Animated.View style={[styles.fill, fill]}>
-            <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-          </Animated.View>
-          <View style={styles.row}>
-            <Ionicons name="finger-print" size={22} color="#fff" />
-            <Text variant="label" tone="inverse" style={{ fontSize: 16 }}>
-              {label}
-            </Text>
-          </View>
+    <Pressable onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel={label} style={{ marginRight: OFFSET, marginBottom: OFFSET }}>
+      <View style={[styles.shadow, { backgroundColor: c.line }]} />
+      <Animated.View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[styles.btn, { backgroundColor: INK, borderColor: c.line }, face]}>
+        <View style={styles.row}>
+          <Ionicons name="finger-print" size={22} color="#fff" />
+          <Text style={styles.label}>{label}</Text>
         </View>
+        {/* The flood reveals an ink copy of the label, clipped to the filled part. */}
+        <Animated.View style={[styles.fill, { backgroundColor: color }, fill]}>
+          <View style={[styles.row, styles.clipRow, { width: Math.max(0, w - Stroke.bold * 2) }]}>
+            <Ionicons name="finger-print" size={22} color={INK} />
+            <Text style={[styles.label, { color: INK }]}>{label}</Text>
+          </View>
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  halo: { borderRadius: Radius.pill, backgroundColor: '#1B1A17', shadowOffset: { width: 0, height: 8 }, elevation: 10 },
-  btn: { height: 62, borderRadius: Radius.pill, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  shadow: { position: 'absolute', top: OFFSET, left: OFFSET, right: -OFFSET, bottom: -OFFSET, borderRadius: Radius.md },
+  btn: { height: 60, borderRadius: Radius.md, borderWidth: Stroke.bold, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  clipRow: { position: 'absolute', left: 0, top: 0, bottom: 0, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  label: { fontFamily: Fonts.monoBold, fontSize: 13, letterSpacing: 1.4, textTransform: 'uppercase', color: '#fff' },
 });

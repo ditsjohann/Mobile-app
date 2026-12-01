@@ -1,6 +1,8 @@
 import { DeviceMotion } from 'expo-sensors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, type ReactNode } from 'react';
+
+import { useColors } from '@/hooks/use-colors';
 import { Platform, StyleSheet, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -18,7 +20,8 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
  * 3D card that tilts with your phone (gyroscope) or your finger,
  * with a holographic glare sweeping across it.
  */
-export function TiltCard({ children, radius = 28, style }: { children: ReactNode; radius?: number; style?: StyleProp<ViewStyle> }) {
+export function TiltCard({ children, radius = 3, offset = 6, style }: { children: ReactNode; radius?: number; offset?: number; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
   const rx = useSharedValue(0); // finger
   const ry = useSharedValue(0);
   const mx = useSharedValue(0); // motion
@@ -89,9 +92,10 @@ export function TiltCard({ children, radius = 28, style }: { children: ReactNode
       onTouchMove={onMove}
       onTouchEnd={onEnd}
       onTouchCancel={onEnd}
-      style={[styles.shadow, { borderRadius: radius }, card, style]}>
+      style={[{ borderRadius: radius, marginRight: offset, marginBottom: offset }, card, style]}>
+      <View style={{ position: 'absolute', top: offset, left: offset, right: -offset, bottom: -offset, borderRadius: radius, backgroundColor: c.line }} />
       {children}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden', pointerEvents: 'none' }]}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden', pointerEvents: 'none', opacity: 0.6 }]}>
         <Animated.View style={[styles.glare, glare]}>
           <LinearGradient
             colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
@@ -106,12 +110,5 @@ export function TiltCard({ children, radius = 28, style }: { children: ReactNode
 }
 
 const styles = StyleSheet.create({
-  shadow: {
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 12,
-  },
   glare: { position: 'absolute', top: -160, bottom: -160, left: '35%', width: 110 },
 });

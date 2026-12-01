@@ -4,41 +4,44 @@
 
 Each day at 00:00 UTC a new *Spark* unlocks: a skill, a piece of history, a creative exercise, a movement, a dance step, a science idea… Everyone in the world gets the same one, so you can rate it, review it and discuss it live with everyone else learning it today.
 
-| Reveal | Today | Hold to learn | Community | Journey |
-|---|---|---|---|---|
-| ![](docs/screenshots/reveal.png) | ![](docs/screenshots/today.png) | ![](docs/screenshots/hold.png) | ![](docs/screenshots/community.png) | ![](docs/screenshots/journey.png) |
+| Pick your mix | Tear off today | The lesson | Practice | Quiz | Journey |
+|---|---|---|---|---|---|
+| ![](docs/screenshots/mix.png) | ![](docs/screenshots/tear.png) | ![](docs/screenshots/today.png) | ![](docs/screenshots/practice-timer.png) | ![](docs/screenshots/quiz.png) | ![](docs/screenshots/journey.png) |
 
-## Immersive design
+## Design: a tear-off calendar
 
-| Effect | Where | Code |
-|---|---|---|
-| Sealed daily card: spinning prismatic border, breathing glow, tap-to-reveal + confetti | Today | `src/components/fx/reveal-card.tsx` |
-| Aurora: drifting radial-gradient light blobs in the lesson’s colors | All tabs | `src/components/fx/aurora.tsx` |
-| 3D tilt card driven by the gyroscope (or your finger) with a holographic glare | Lesson hero | `src/components/fx/tilt-card.tsx` |
-| Rising glowing sparks | Hero, reveal card | `src/components/fx/particles.tsx` |
-| Kinetic title: words spring in one by one | Hero | `src/components/lesson-hero.tsx` |
-| Odometer countdown: digits roll | Hero, sticky header | `src/components/fx/rolling-time.tsx` |
-| Scroll parallax + pull-to-zoom hero, frosted header that slides in | Today | `src/app/(tabs)/index.tsx` |
-| Interactive step checklist with progress bar and pop animations | Today | `src/components/lesson-body.tsx` |
-| Press-and-hold to complete, liquid fill, glowing halo, haptics | Today | `src/components/fx/hold-button.tsx` |
-| Physics confetti (velocity, gravity, drag, flutter) | Reveal & completion | `src/components/fx/confetti.tsx` |
-| Floating frosted-glass tab bar with springy sliding pill | Everywhere | `src/components/tab-bar.tsx` |
-| Count-up numbers, staggered entrances, heart pop, flickering flame, gradient streak ring | All tabs | `src/components/fx/*`, `flame.tsx` |
+Each day is a page on a tear-off pad. The look is ink on paper with sharp corners and flat poster colors (one per topic), one signal yellow, hard offset shadows, condensed poster headlines (Big Shoulders Display), JetBrains Mono labels and Inter for reading.
 
-All animation runs on the UI thread via Reanimated 4.
+**Kip**, the mascot, is a small yellow spark (`src/components/mascot.tsx`). Kip bobs and blinks, and changes mood (happy, wow, think, sad, sleep) as you answer, finish and keep your streak.
+
+| Effect | Code |
+|---|---|
+| Tear the page off: it rips at the perforation, swings off its corner and falls | `src/components/fx/tear-page.tsx` |
+| Poster card that tilts with the gyroscope or your finger | `src/components/fx/tilt-card.tsx`, `lesson-hero.tsx` |
+| Six-chapter progress header that fills as you read | `src/app/(tabs)/index.tsx` |
+| Press-and-hold to finish: color floods in and reveals an ink label | `src/components/fx/hold-button.tsx` |
+| Odometer countdown, physics confetti, sliding tab block | `src/components/fx/*`, `tab-bar.tsx` |
 
 ## Features
 
-- **Today** – the daily lesson: hook, explanation, step-by-step guide, “Did you know?”, a practice challenge, and a live countdown to the next Spark.
-- **I learned this** – marks completion (with haptics), builds your streak, and prompts a 1–5 star rating.
-- **Community** – live *Discussion* and *Reviews* feeds for today’s Spark, with likes and real-time updates.
-- **Journey** – streak, best streak, total learned, 5-week calendar, categories explored and an archive of past Sparks.
-- **No peeking** – future Sparks are locked; past ones are readable but don’t count toward streaks.
-- Light & dark mode, iOS / Android / web from one codebase.
+- **Six chapters per lesson**: a story, the lesson itself (with a step checklist), a worked example with a "Did you know?" note, hands-on practice, a 3-question quiz with explanations, and a challenge.
+- **Practice that changes with the topic**, in 8 interactive types (`src/components/activities/`):
+  - **Write it**: text box with live word or haiku-syllable counters; save it or share it to the discussion
+  - **Put it in order**: tap steps or events into sequence, then check
+  - **Match the pairs**: two columns, tap to connect
+  - **Guided timer**: animated breathing square, or phase bars for workouts, drawing rounds and pomodoros
+  - **Step to the beat**: an 8-count dance counter with tempo control and haptics
+  - **True or false**: one card at a time with explanations
+  - **Type the answer**: checked answers, hints after a miss
+  - **Memory test**: memorize words against the clock, then pick them out from decoys
+- **Your mix**: choose *Surprise me* (one random topic a day, the same for the whole world) or pick topics. Everyone learning a topic on a given day gets the same lesson and shares one discussion room.
+- **Community**: live Discussion and Reviews for your lesson's room, with likes and real-time updates.
+- **Journey**: streak with milestones, a 5-week calendar colored by topic, topics explored, your mix, and the archive of past Sparks.
+- Light and dark mode, iOS / Android / web from one codebase.
 
 ## How “same lesson for everyone” works
 
-`src/lib/daily.ts` maps the UTC date to a lesson with a deterministic, seeded shuffle of the catalog (`src/data/lessons.ts`). Every device computes the same answer with no server round-trip, and nothing repeats until the whole catalog has been used. Add lessons to the catalog to lengthen the cycle.
+`src/lib/daily.ts` gives every topic a lesson of the day using a deterministic, seeded shuffle of that topic’s lessons (`src/data/lessons/`). Every device computes the same answer with no server round-trip, and nothing repeats until the topic’s lessons are used up. The world’s Spark is a random topic of the day. People with a mix get the world’s Spark when its topic is in their mix; otherwise their topics take turns. Add lessons to a topic file to lengthen its cycle (there are currently 4 per topic, 36 in total).
 
 ## Run it
 
@@ -79,7 +82,7 @@ npx eas-cli@latest update                   # over-the-air updates
 | Navigation | **Expo Router** | File-based routes in `src/app/`, deep links for free. |
 | Backend | **Supabase** | Postgres + auth + realtime subscriptions in one free-tier service; anonymous auth means zero-friction onboarding. |
 | Offline/demo | **AsyncStorage** | App works fully without any backend configured. |
-| Design | Fraunces + Inter, Ionicons, `expo-linear-gradient`, `expo-haptics` | Editorial feel, per-category color system. |
+| Design | Big Shoulders Display + Inter + JetBrains Mono, Ionicons, react-native-svg, Reanimated 4, `expo-haptics`, `expo-sensors` | Tear-off calendar identity, mascot, gyroscope tilt, UI-thread animation. |
 
 ## Project layout
 
@@ -90,9 +93,11 @@ src/
     (tabs)/community.tsx
     (tabs)/journey.tsx
     lesson/[day].tsx   Past Spark
-  components/          UI building blocks
+    welcome.tsx        Onboarding with Kip
+    mix.tsx            Choose your topic mix
+  components/          UI building blocks, activities/, fx/, mascot
   constants/theme.ts   Colors, spacing, fonts, categories
-  data/lessons.ts      Lesson catalog (30 lessons, 9 categories)
+  data/lessons/        Lesson catalog: 36 lessons, 9 topics (types in data/types.ts)
   hooks/               App state, community feed, time
   lib/daily.ts         Daily lesson selection
   lib/backend/         Backend interface + demo (local) and Supabase implementations

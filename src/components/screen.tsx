@@ -4,25 +4,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxWidth, Space } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
-import { Aurora } from './fx/aurora';
-import { useTabBarSpace } from './tab-bar';
+import { DotGrid } from './fx/dot-grid';
 
-export function Screen({
-  children,
-  aurora,
-  tabs = true,
-  ...rest
-}: { children: ReactNode; aurora?: string[]; tabs?: boolean } & ScrollViewProps) {
+export function Screen({ children, safeTop = true, ...rest }: { children: ReactNode; safeTop?: boolean } & ScrollViewProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const tabSpace = useTabBarSpace();
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      {aurora && <Aurora colors={aurora} strength={0.8} />}
+      <DotGrid />
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={{ paddingTop: insets.top + Space.lg, paddingBottom: (tabs ? tabSpace : insets.bottom) + Space.xl }}
+        contentContainerStyle={{ paddingTop: (safeTop ? insets.top : 0) + Space.lg, paddingBottom: Space.xxxl }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         {...rest}>
         <View style={styles.inner}>{children}</View>
       </ScrollView>

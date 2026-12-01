@@ -10,7 +10,7 @@ const dist = path.join(__dirname, '..', 'dist');
 const out = process.argv[2] || path.join(dist, 'preview.html');
 const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-const KEEP = /(Ionicons|Fraunces_600SemiBold|Fraunces_700Bold|Inter_400Regular|Inter_500Medium|Inter_600SemiBold|Inter_700Bold)\.[0-9a-f]+\.ttf$/;
+const KEEP = /(Ionicons|BigShouldersDisplay_800ExtraBold|BigShouldersDisplay_900Black|Inter_400Regular|Inter_500Medium|Inter_600SemiBold|Inter_700Bold|JetBrainsMono_500Medium|JetBrainsMono_700Bold)\.[0-9a-f]+\.ttf$/;
 
 const inlined = scripts.map((src) => {
   let js = fs.readFileSync(path.join(dist, src), 'utf8');

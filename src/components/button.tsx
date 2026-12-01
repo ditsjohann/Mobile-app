@@ -1,10 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Radius, Space, type IconName } from '@/constants/theme';
+import { Fonts, INK, Radius, Space, Stroke, type IconName } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
 import { Text } from './text';
 
+const OFFSET = 4;
+
+/** Rectangular button on a hard ink shadow; it presses down into the shadow. */
 export function Button({
   label,
   onPress,
@@ -13,6 +16,7 @@ export function Button({
   disabled,
   loading,
   color,
+  compact,
   style,
 }: {
   label: string;
@@ -22,29 +26,42 @@ export function Button({
   disabled?: boolean;
   loading?: boolean;
   color?: string;
+  compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  const bg = variant === 'primary' ? (color ?? c.accent) : variant === 'secondary' ? c.surfaceAlt : 'transparent';
-  const fg = variant === 'primary' ? '#FFFFFF' : c.text;
+  const bg = variant === 'primary' ? (color ?? c.accent) : variant === 'secondary' ? c.surface : 'transparent';
+  const fg = variant === 'primary' ? INK : c.text;
+  const offset = variant === 'ghost' ? 0 : compact ? 3 : OFFSET;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.base,
-        { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
-        style,
-      ]}>
-      {loading ? (
-        <ActivityIndicator color={fg} />
-      ) : (
-        <View style={styles.row}>
-          {icon && <Ionicons name={icon} size={18} color={fg} />}
-          <Text variant="label" style={{ color: fg, fontSize: 16 }}>
-            {label}
-          </Text>
+      style={[{ marginRight: offset, marginBottom: offset, opacity: disabled ? 0.4 : 1 }, style]}>
+      {({ pressed }) => (
+        <View>
+          {offset > 0 && <View style={[styles.shadow, { top: offset, left: offset, right: -offset, bottom: -offset, backgroundColor: c.line }]} />}
+          <View
+            style={[
+              styles.base,
+              compact && styles.compact,
+              {
+                backgroundColor: bg,
+                borderColor: variant === 'ghost' ? 'transparent' : c.line,
+                transform: [{ translateX: pressed ? offset : 0 }, { translateY: pressed ? offset : 0 }],
+              },
+            ]}>
+            {loading ? (
+              <ActivityIndicator color={fg} />
+            ) : (
+              <View style={styles.row}>
+                {icon && <Ionicons name={icon} size={compact ? 15 : 17} color={fg} />}
+                <Text style={[styles.label, { color: fg, fontSize: compact ? 12 : 13 }]}>{label}</Text>
+              </View>
+            )}
+          </View>
         </View>
       )}
     </Pressable>
@@ -52,6 +69,16 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { height: 54, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Space.xl },
+  base: {
+    height: 52,
+    borderRadius: Radius.md,
+    borderWidth: Stroke.bold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Space.xl,
+  },
+  compact: { height: 40, paddingHorizontal: Space.md },
+  shadow: { position: 'absolute', borderRadius: Radius.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  label: { fontFamily: Fonts.monoBold, letterSpacing: 1.2, textTransform: 'uppercase' },
 });
