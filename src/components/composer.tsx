@@ -11,15 +11,17 @@ export function Composer({
   placeholder,
   withRating,
   initialRating = 0,
+  prefill = '',
   onSubmit,
 }: {
+  prefill?: string;
   placeholder: string;
   withRating?: boolean;
   initialRating?: number;
   onSubmit: (body: string, rating: number | null) => Promise<void>;
 }) {
   const c = useColors();
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(prefill);
   const [rating, setRating] = useState(initialRating);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

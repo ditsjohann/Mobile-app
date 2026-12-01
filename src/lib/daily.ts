@@ -174,6 +174,12 @@ export function formatCountdown(ms: number) {
   return `${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
+/** “just now” or “5m ago”. */
+export function ago(iso: string) {
+  const t = timeAgo(iso);
+  return t === 'just now' ? t : `${t} ago`;
+}
+
 export function timeAgo(iso: string, now = Date.now()) {
   const diff = Math.max(0, now - new Date(iso).getTime()) / 1000;
   if (diff < 45) return 'just now';

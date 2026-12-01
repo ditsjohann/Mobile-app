@@ -62,6 +62,10 @@ export default function RootLayout() {
           <Stack.Screen name="lesson/[day]" options={{ title: '', headerBackTitle: 'Back' }} />
           <Stack.Screen name="mix" options={{ presentation: 'modal', title: 'YOUR MIX' }} />
           <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="thread/[id]" options={{ title: 'THREAD', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="thread/new" options={{ presentation: 'modal', title: 'NEW THREAD' }} />
+          <Stack.Screen name="room/[day]" options={{ title: 'ROOM', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="mine" options={{ title: 'YOUR POSTS', headerBackTitle: 'Back' }} />
         </Stack>
       </AppProvider>
     </ThemeProvider>

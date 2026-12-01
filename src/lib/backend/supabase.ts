@@ -9,13 +9,37 @@ interface PostRow {
   day: string;
   lesson_id: string;
   kind: Post['kind'];
+  title: string | null;
   body: string;
   rating: number | null;
+  parent_id: string | null;
   author_id: string;
   author_name: string;
   likes: number;
+  reply_count: number;
   created_at: string;
+  last_activity_at: string;
+  edited_at: string | null;
 }
+
+const toPost = (r: PostRow, liked: Set<string>): Post => ({
+  id: r.id,
+  day: r.day,
+  lessonId: r.lesson_id,
+  kind: r.kind,
+  title: r.title,
+  body: r.body,
+  rating: r.rating,
+  parentId: r.parent_id,
+  authorId: r.author_id,
+  authorName: r.author_name,
+  likes: r.likes,
+  likedByMe: liked.has(r.id),
+  replyCount: r.reply_count ?? 0,
+  createdAt: r.created_at,
+  lastActivityAt: r.last_activity_at ?? r.created_at,
+  editedAt: r.edited_at,
+});
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
   const db: SupabaseClient = createClient(url, anonKey, {
@@ -27,6 +51,17 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
   });
   let userId = '';
+
+  /** Ids of posts you've liked in one room. */
+  const myLikes = async ({ day, lessonId }: { day: string; lessonId: string }) => {
+    const { data } = await db
+      .from('post_likes')
+      .select('post_id, posts!inner(day, lesson_id)')
+      .eq('user_id', userId)
+      .eq('posts.day', day)
+      .eq('posts.lesson_id', lessonId);
+    return new Set((data ?? []).map((l: { post_id: string }) => l.post_id));
+  };
 
   return {
     mode: 'live',
@@ -44,41 +79,79 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async listPosts({ day, lessonId }) {
+      const [{ data: rows, error }, liked] = await Promise.all([
+        db.from('posts').select('*').eq('day', day).eq('lesson_id', lessonId).neq('kind', 'reply').order('created_at', { ascending: false }).limit(300),
+        myLikes({ day, lessonId }),
+      ]);
+      if (error) throw error;
+      return (rows as PostRow[]).map((r) => toPost(r, liked));
+    },
+
+    async getThread(id) {
+      const { data: rows, error } = await db.from('posts').select('*').or(`id.eq.${id},parent_id.eq.${id}`).order('created_at', { ascending: true }).limit(500);
+      if (error) throw error;
+      const list = rows as PostRow[];
+      const head = list.find((r) => r.id === id);
+      if (!head) return null;
+      const liked = await myLikes({ day: head.day, lessonId: head.lesson_id });
+      return { thread: toPost(head, liked), replies: list.filter((r) => r.id !== id).map((r) => toPost(r, liked)) };
+    },
+
+    async listMine() {
       const [{ data: rows, error }, { data: likes }] = await Promise.all([
-        db.from('posts').select('*').eq('day', day).eq('lesson_id', lessonId).order('created_at', { ascending: false }).limit(200),
-        db
-          .from('post_likes')
-          .select('post_id, posts!inner(day, lesson_id)')
-          .eq('user_id', userId)
-          .eq('posts.day', day)
-          .eq('posts.lesson_id', lessonId),
+        db.from('posts').select('*').eq('author_id', userId).order('created_at', { ascending: false }).limit(200),
+        db.from('post_likes').select('post_id').eq('user_id', userId),
       ]);
       if (error) throw error;
       const liked = new Set((likes ?? []).map((l: { post_id: string }) => l.post_id));
-      return (rows as PostRow[]).map((r) => ({
-        id: r.id,
-        day: r.day,
-        lessonId: r.lesson_id,
-        kind: r.kind,
-        body: r.body,
-        rating: r.rating,
-        authorId: r.author_id,
-        authorName: r.author_name,
-        likes: r.likes,
-        likedByMe: liked.has(r.id),
-        createdAt: r.created_at,
-      }));
+      return (rows as PostRow[]).map((r) => toPost(r, liked));
     },
 
     async createPost(input) {
-      const { error } = await db.from('posts').insert({
+      const row = {
         day: input.day,
         lesson_id: input.lessonId,
         kind: input.kind,
+        title: input.title ?? null,
         body: input.body,
         rating: input.rating,
+        parent_id: input.parentId ?? null,
         author_name: input.authorName,
-      });
+      };
+      // One review per person per room: a second one updates the first.
+      if (input.kind === 'review') {
+        const { data: existing } = await db
+          .from('posts')
+          .select('id')
+          .match({ day: input.day, lesson_id: input.lessonId, author_id: userId, kind: 'review' })
+          .maybeSingle();
+        if (existing) {
+          const { data, error } = await db
+            .from('posts')
+            .update({ body: input.body, rating: input.rating, author_name: input.authorName, edited_at: new Date().toISOString() })
+            .eq('id', (existing as { id: string }).id)
+            .select('*')
+            .single();
+          if (error) throw error;
+          return toPost(data as PostRow, new Set());
+        }
+      }
+      const { data, error } = await db.from('posts').insert(row).select('*').single();
+      if (error) throw error;
+      return toPost(data as PostRow, new Set());
+    },
+
+    async updatePost(post, edit) {
+      const { error } = await db
+        .from('posts')
+        .update({ ...('title' in edit ? { title: edit.title } : {}), ...('body' in edit ? { body: edit.body } : {}), ...('rating' in edit ? { rating: edit.rating } : {}), edited_at: new Date().toISOString() })
+        .eq('id', post.id)
+        .eq('author_id', userId);
+      if (error) throw error;
+    },
+
+    async deletePost(post) {
+      const { error } = await db.from('posts').delete().eq('id', post.id).eq('author_id', userId);
       if (error) throw error;
     },
 

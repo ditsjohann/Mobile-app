@@ -1,4 +1,6 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+
+import { Button } from '@/components/button';
 import { View } from 'react-native';
 
 import { TiltCard } from '@/components/fx/tilt-card';
@@ -59,7 +61,14 @@ function PastLesson({ day, id }: { day: string; id?: string }) {
         onSaveNote={(t) => app.saveNote(noteKey, t)}
         onQuizDone={(s) => app.saveScore(noteKey, Math.max(s, app.scores[noteKey] ?? 0))}
         finale={
-          top.length > 0 ? (
+          <View style={{ gap: Space.md, marginTop: Space.md }}>
+            <Button
+              label="Open the room"
+              icon="chatbubbles-outline"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/room/[day]', params: { day, id: lesson.id } })}
+            />
+            {top.length > 0 ? (
             <View style={{ marginTop: Space.lg }}>
               <Text variant="overline" tone="textSecondary">
                 Top from the room
@@ -68,7 +77,8 @@ function PastLesson({ day, id }: { day: string; id?: string }) {
                 <PostItem key={p.id} post={p} isMine={p.authorId === app.userId} myName={app.name} onLike={() => toggleLike(p)} />
               ))}
             </View>
-          ) : null
+          ) : null}
+          </View>
         }
       />
     </Screen>

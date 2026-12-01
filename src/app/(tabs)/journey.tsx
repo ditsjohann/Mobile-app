@@ -175,6 +175,21 @@ export default function JourneyScreen() {
         <Button label="Change mix" icon="options" compact variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/mix')} />
       </Card>
 
+      <Pressable
+        onPress={() => router.push('/mine')}
+        accessibilityRole="link"
+        accessibilityLabel="Your posts"
+        style={({ pressed }) => [styles.mineLink, { borderColor: c.line, backgroundColor: c.surface, transform: [{ translateX: pressed ? 2 : 0 }] }]}>
+        <Ionicons name="document-text-outline" size={20} color={c.text} />
+        <View style={{ flex: 1 }}>
+          <Text variant="label">Your posts</Text>
+          <Text variant="caption" tone="textSecondary">
+            Your reviews, threads and replies, all in one place
+          </Text>
+        </View>
+        <Ionicons name="arrow-forward" size={18} color={c.text} />
+      </Pressable>
+
       {/* Settings */}
       <Section title="Settings" />
       <Card style={{ gap: Space.lg }}>
@@ -360,6 +375,7 @@ const styles = StyleSheet.create({
   rule: { flex: 1, height: Stroke.bold },
   mixRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  mineLink: { flexDirection: 'row', alignItems: 'center', gap: Space.md, borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.lg, marginTop: Space.xxl },
   gridRow: { flexDirection: 'row', gap: 5 },
   weekday: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, height: 36, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },

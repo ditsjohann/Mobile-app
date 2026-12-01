@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { backend, type DayStats, type NewPost, type Post, type SparkKey } from '@/lib/backend';
+import { backend, type DayStats, type NewPost, type Post, type PostEdit, type SparkKey } from '@/lib/backend';
 import { useApp } from './use-app';
 
 const EMPTY: DayStats = { learners: 0, ratingAvg: null, ratingCount: 0, posts: 0 };
@@ -43,10 +43,31 @@ export function useCommunity({ day, lessonId }: SparkKey) {
     };
   }, [day, lessonId, ready, refresh]);
 
-  const post = useCallback(async (input: NewPost) => {
-    await backend.createPost(input);
-    await refresh();
-  }, [refresh]);
+  const post = useCallback(
+    async (input: NewPost) => {
+      const created = await backend.createPost(input);
+      await refresh();
+      return created;
+    },
+    [refresh],
+  );
+
+  const edit = useCallback(
+    async (p: Post, changes: PostEdit) => {
+      await backend.updatePost(p, changes);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const remove = useCallback(
+    async (p: Post) => {
+      setPosts((list) => list.filter((x) => x.id !== p.id));
+      await backend.deletePost(p);
+      await refresh();
+    },
+    [refresh],
+  );
 
   const toggleLike = useCallback(
     async (p: Post) => {
@@ -63,5 +84,112 @@ export function useCommunity({ day, lessonId }: SparkKey) {
     [refresh],
   );
 
-  return { posts, stats, loading, error, refresh, post, toggleLike };
+  return { posts, stats, loading, error, refresh, post, edit, remove, toggleLike };
+}
+
+/** One thread with its replies, kept live while the room changes. */
+export function useThread(id: string) {
+  const { ready } = useApp();
+  const [data, setData] = useState<{ thread: Post; replies: Post[] } | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
+  const [room, setRoom] = useState<SparkKey | null>(null);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await backend.getThread(id);
+      setData(r);
+      setState(r ? 'ready' : 'missing');
+      if (r) setRoom((k) => (k?.day === r.thread.day && k.lessonId === r.thread.lessonId ? k : { day: r.thread.day, lessonId: r.thread.lessonId }));
+    } catch {
+      setState('missing');
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!ready) return;
+    pending.current = setTimeout(refresh, 0);
+    return () => {
+      if (pending.current) clearTimeout(pending.current);
+    };
+  }, [ready, refresh]);
+
+  useEffect(() => {
+    if (!room) return;
+    return backend.subscribe(room, () => {
+      if (pending.current) clearTimeout(pending.current);
+      pending.current = setTimeout(refresh, 150);
+    });
+  }, [room, refresh]);
+
+  const reply = useCallback(
+    async (input: NewPost) => {
+      await backend.createPost(input);
+      await refresh();
+    },
+    [refresh],
+  );
+  const edit = useCallback(
+    async (p: Post, changes: PostEdit) => {
+      await backend.updatePost(p, changes);
+      await refresh();
+    },
+    [refresh],
+  );
+  const remove = useCallback(
+    async (p: Post) => {
+      await backend.deletePost(p);
+      await refresh();
+    },
+    [refresh],
+  );
+  const toggleLike = useCallback(
+    async (p: Post) => {
+      const flip = (x: Post) => (x.id === p.id ? { ...x, likedByMe: !x.likedByMe, likes: x.likes + (x.likedByMe ? -1 : 1) } : x);
+      setData((d) => (d ? { thread: flip(d.thread), replies: d.replies.map(flip) } : d));
+      try {
+        await backend.toggleLike(p);
+      } finally {
+        refresh();
+      }
+    },
+    [refresh],
+  );
+
+  return { thread: data?.thread ?? null, replies: data?.replies ?? [], state, reply, edit, remove, toggleLike, refresh };
+}
+
+/** Everything you've posted, across all rooms. */
+export function useMine() {
+  const { ready } = useApp();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      setPosts(await backend.listMine());
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(refresh, 0);
+    return () => clearTimeout(t);
+  }, [ready, refresh]);
+  const edit = useCallback(
+    async (p: Post, changes: PostEdit) => {
+      await backend.updatePost(p, changes);
+      await refresh();
+    },
+    [refresh],
+  );
+  const remove = useCallback(
+    async (p: Post) => {
+      setPosts((list) => list.filter((x) => x.id !== p.id));
+      await backend.deletePost(p);
+      await refresh();
+    },
+    [refresh],
+  );
+  return { posts, loaded, refresh, edit, remove };
 }

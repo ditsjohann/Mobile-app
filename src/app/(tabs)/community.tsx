@@ -1,15 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Composer } from '@/components/composer';
 import { DotGrid } from '@/components/fx/dot-grid';
-import { KipSays } from '@/components/mascot';
-import { AvatarStack, PostItem } from '@/components/post-item';
-import { Segmented } from '@/components/segmented';
+import { AvatarStack } from '@/components/post-item';
+import { RoomView } from '@/components/room/room-view';
 import { Text } from '@/components/text';
 import { Categories, INK, MaxWidth, Radius, Space, Stroke } from '@/constants/theme';
 import { useApp } from '@/hooks/use-app';
@@ -25,22 +23,24 @@ export default function CommunityScreen() {
   const app = useApp();
   const { day, lesson, key } = useSpark();
   const cat = Categories[lesson.category];
-  const { posts, stats, loading, error, post, toggleLike } = useCommunity(key);
+  const { posts, stats } = useCommunity(key);
   const [tab, setTab] = useState<PostKind>(params.tab === 'review' ? 'review' : 'discussion');
   const [lastParam, setLastParam] = useState(params.tab);
   if (params.tab !== lastParam) {
     setLastParam(params.tab);
     if (params.tab === 'review' || params.tab === 'discussion') setTab(params.tab);
   }
-
-  const visible = useMemo(() => posts.filter((p) => p.kind === tab), [posts, tab]);
-  const people = useMemo(() => [...new Set(posts.map((p) => p.authorName))], [posts]);
+  const people = useMemo(() => [...new Set(posts.map((p) => (p.authorId === app.userId ? app.name : p.authorName)))], [posts, app.userId, app.name]);
 
   return (
-    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: c.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.flex, { backgroundColor: c.background }]}>
       <DotGrid />
-      <View style={[styles.column, styles.flex, { paddingTop: insets.top + Space.lg }]}>
-        <View style={styles.pad}>
+      <ScrollView
+        style={styles.flex}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + Space.lg, paddingBottom: Space.xxxl }}>
+        <View style={styles.column}>
           <View style={styles.titleRow}>
             <Text variant="display" style={{ fontSize: 40, lineHeight: 40 }}>
               Community
@@ -56,7 +56,7 @@ export default function CommunityScreen() {
             </View>
             <View style={styles.flex}>
               <Text variant="overline" tone="ink" style={{ opacity: 0.7 }}>
-                Room · {cat.label}
+                Today’s room · {cat.label}
               </Text>
               <Text variant="title" tone="ink" numberOfLines={2} style={{ fontSize: 22, lineHeight: 24 }}>
                 {lesson.title}
@@ -65,7 +65,7 @@ export default function CommunityScreen() {
             {stats.ratingAvg != null && (
               <View style={{ alignItems: 'flex-end' }}>
                 <Text variant="title" tone="ink" style={{ fontSize: 22, lineHeight: 24 }}>
-                  {stats.ratingAvg.toFixed(1)}
+                  {stats.ratingAvg.toFixed(1)}★
                 </Text>
                 <Text variant="mono" tone="ink">
                   {stats.ratingCount} reviews
@@ -78,80 +78,23 @@ export default function CommunityScreen() {
             <Animated.View entering={FadeInDown.duration(400)} style={styles.presence}>
               <AvatarStack names={people} size={24} />
               <Text variant="caption" tone="textSecondary" style={styles.flex}>
-                {people.length} {people.length === 1 ? 'person is' : 'people are'} in this room today
+                {people.length} {people.length === 1 ? 'person has' : 'people have'} posted in this room today
               </Text>
             </Animated.View>
           )}
 
-          <Segmented
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'discussion', label: 'Discussion' },
-              { value: 'review', label: 'Reviews' },
-            ]}
-          />
-          {app.mode === 'demo' && (
-            <Text variant="mono" tone="textMuted" style={{ marginTop: Space.sm }}>
-              Demo: posts stay on this device · sample posts are labelled
-            </Text>
-          )}
+          <RoomView day={day} lessonId={lesson.id} canPost tab={tab} onTab={setTab} />
         </View>
-
-        {loading ? (
-          <ActivityIndicator style={{ marginTop: Space.xxxl }} color={c.text} />
-        ) : (
-          <FlatList
-            data={visible}
-            keyExtractor={(p) => p.id}
-            contentContainerStyle={[styles.pad, { paddingBottom: Space.xl }]}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item, index }) => (
-              <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 50).springify().damping(16)} layout={LinearTransition.springify()}>
-                <PostItem post={item} isMine={item.authorId === app.userId} myName={app.name} onLike={() => toggleLike(item)} />
-              </Animated.View>
-            )}
-            ListHeaderComponent={
-              error ? (
-                <Text variant="caption" style={{ color: c.danger, marginTop: Space.md }}>
-                  {error}
-                </Text>
-              ) : undefined
-            }
-            ListEmptyComponent={
-              <View style={{ paddingVertical: Space.xxl }}>
-                <KipSays mood="think">
-                  {tab === 'review' ? 'No reviews yet. Finish the lesson and rate it!' : 'Quiet in here. Be the first person on Earth to say something.'}
-                </KipSays>
-              </View>
-            }
-          />
-        )}
-      </View>
-
-      <View style={[styles.column, { flexShrink: 0 }]}>
-        <Composer
-          key={`${tab}-${app.ratings[day] ?? 0}`}
-          withRating={tab === 'review'}
-          initialRating={app.ratings[day] ?? 0}
-          placeholder={tab === 'review' ? 'How was today’s Spark?' : 'Share a tip, a question, a result…'}
-          onSubmit={async (body, rating) => {
-            if (rating) app.rememberRating(day, rating);
-            await post({ day, lessonId: lesson.id, kind: tab, body, rating, authorName: app.name });
-          }}
-        />
-      </View>
-    </KeyboardAvoidingView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  column: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', flexShrink: 1 },
-  pad: { paddingHorizontal: Space.xl },
+  column: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', paddingHorizontal: Space.xl },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: Space.lg },
   room: { flexDirection: 'row', alignItems: 'center', gap: Space.md, padding: Space.md, borderRadius: Radius.md, borderWidth: Stroke.bold, marginBottom: Space.md },
   roomIcon: { width: 36, height: 36, borderWidth: Stroke.line, borderColor: INK, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   presence: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginBottom: Space.md },
 });
-

@@ -6,12 +6,14 @@ import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
 import type { Post } from '@/lib/backend';
 import { timeAgo } from '@/lib/daily';
+import { Kip } from './mascot';
 import { Stars } from './stars';
 import { Text } from './text';
 
 const AVATAR_COLORS = ['#FF8A4C', '#B9A3FF', '#46DB9C', '#62B9FF', '#FF94C8', '#FFB443', '#D8B283', '#B2DD6E'];
 
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+  if (name === 'Kip') return <Kip size={size} mood="happy" />;
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const initials = name

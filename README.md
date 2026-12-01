@@ -35,7 +35,11 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
   - **Type the answer**: checked answers, hints after a miss
   - **Memory test**: memorize words against the clock, then pick them out from decoys
 - **Your mix**: choose *Surprise me* (one random topic a day, the same for the whole world) or pick topics. Everyone learning a topic on a given day gets the same lesson and shares one discussion room.
-- **Community**: live Discussion and Reviews for your lesson's room, with likes and real-time updates.
+- **Community rooms**: every lesson on every day has a room with two parts:
+  - **Threads**, a small blog per lesson: start a thread (title + text), open it to read and reply, reply to someone with @mention, like posts, and sort by Active / New / Top. Kip pins a “Show your result” thread.
+  - **Reviews**: average and a bar per star level (tap one to filter), sort by Newest / Helpful / Highest / Lowest, “Read more” on long reviews, “Helpful” votes, and one review per person (yours is pinned at the top with Edit and Delete).
+  - Past days’ rooms open read-only from the archive (“Open the room”).
+- **Your posts**: all your reviews, threads and replies in one place (Journey → Your posts), with open, edit and delete.
 - **Journey**: streak with milestones and **streak freezes** (earn one every 7 days, it covers a single missed day), a 5-week calendar colored by topic, topics explored, your mix, settings, and the archive of past Sparks.
 - **Settings**: sounds on/off, text size (Normal / Large / Largest), and a daily reminder when the new page drops (phone app).
 - **Sounds**: page rip, beat clicks with a 5-6-7-8 count-in, breathing chimes, right/wrong cues. Generated in `assets/sounds/`.
@@ -98,6 +102,10 @@ src/
     (tabs)/journey.tsx
     lesson/[day].tsx   Past Spark
     welcome.tsx        Onboarding with Kip
+    thread/[id].tsx    A thread and its replies
+    thread/new.tsx     Start a thread
+    room/[day].tsx     A past day's room (read-only)
+    mine.tsx           Your posts
     mix.tsx            Choose your topic mix
   components/          UI building blocks, activities/, fx/, mascot
   constants/theme.ts   Colors, spacing, fonts, categories

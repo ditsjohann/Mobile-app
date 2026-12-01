@@ -104,7 +104,7 @@ export default function TodayScreen() {
     }
   };
   const share = async (text: string) => {
-    await post({ day, lessonId: lesson.id, kind: 'discussion', body: text, rating: null, authorName: app.name });
+    await post({ day, lessonId: lesson.id, kind: 'discussion', title: `My answer: ${lesson.title}`, body: text, rating: null, authorName: app.name });
   };
 
   const date = dateFromKey(day);
