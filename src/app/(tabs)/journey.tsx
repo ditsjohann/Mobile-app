@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -185,6 +185,13 @@ export default function JourneyScreen() {
             ['/library', 'library-outline', 'Library', `Search every lesson · ${Object.keys(app.bookmarks).length} saved`],
             ['/notes', 'create-outline', 'Your notes', `${Object.keys(app.notes).length} things you wrote in practice`],
             ['/mine', 'document-text-outline', 'Your posts', 'Your reviews, threads and replies'],
+            ['/activity', 'notifications-outline', 'Activity', (n => (n === 1 ? 'Replies in the thread you follow' : `Replies in ${n} threads you follow`))(Object.keys(app.following).length)],
+            [
+              '/account',
+              'shield-checkmark-outline',
+              'Account & safety',
+              app.email ? `Synced as ${app.email}` : `Move your progress · ${Object.keys(app.blocked).length} blocked`,
+            ],
           ] as const
         ).map(([href, icon, label, sub]) => (
           <Pressable
@@ -371,7 +378,7 @@ export default function JourneyScreen() {
           const l = lessonOn(d);
           const cat = Categories[l.category];
           return (
-            <Animated.View key={d} entering={FadeInDown.delay(250 + Math.min(i, 14) * 35).duration(350)}>
+            <Animated.View key={d} entering={i < 14 ? FadeInDown.delay(250 + i * 35).duration(350) : FadeIn.duration(200)}>
               <Pressable
                 onPress={() => router.push({ pathname: '/lesson/[day]', params: { day: d, id: l.id } })}
                 style={({ pressed }) => [

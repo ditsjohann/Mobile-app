@@ -10,7 +10,7 @@ import { DotGrid } from '@/components/fx/dot-grid';
 import { LinkText } from '@/components/link-text';
 import { KipSays } from '@/components/mascot';
 import { Avatar } from '@/components/post-item';
-import { EditForm, LikeButton, OwnActions, ReplyItem, Tag } from '@/components/room/parts';
+import { EditForm, LikeButton, MenuButton, OwnActions, ReplyItem, SafetyPanel, Tag } from '@/components/room/parts';
 import { Text } from '@/components/text';
 import { Categories, INK, MaxWidth, Radius, Space, Stroke } from '@/constants/theme';
 import { useApp } from '@/hooks/use-app';
@@ -25,8 +25,9 @@ export default function ThreadScreen() {
   const insets = useSafeAreaInsets();
   const app = useApp();
   const today = useToday();
-  const { thread, replies, state, reply, edit, remove, toggleLike } = useThread(id);
+  const { thread, replies, hiddenCount, state, reply, edit, remove, toggleLike } = useThread(id);
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [replyTo, setReplyTo] = useState<{ name: string; n: number } | null>(null);
 
   if (state !== 'ready' || !thread) {
@@ -34,6 +35,9 @@ export default function ThreadScreen() {
       <View style={[styles.flex, { backgroundColor: c.background, padding: Space.xl }]}>
         <Stack.Screen options={{ title: 'THREAD' }} />
         {state === 'missing' && <KipSays mood="sad">This thread isn’t here anymore. It may have been deleted.</KipSays>}
+        {state === 'hidden' && (
+          <KipSays mood="sleep">You reported this thread or blocked the person who started it, so it’s hidden for you.</KipSays>
+        )}
       </View>
     );
   }
@@ -43,6 +47,7 @@ export default function ThreadScreen() {
   const canAct = thread.day === today;
   const isMine = thread.authorId === app.userId;
   const name = isMine ? app.name : thread.authorName;
+  const following = !!app.following[thread.id];
 
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: c.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={insets.top + 44}>
@@ -100,6 +105,23 @@ export default function ThreadScreen() {
                 <LinkText style={{ fontSize: 17, lineHeight: 27 }}>{thread.body}</LinkText>
                 <View style={styles.actions}>
                   <LikeButton post={thread} onPress={() => toggleLike(thread)} />
+                  <Pressable
+                    onPress={() => (following ? app.unfollow(thread.id) : app.follow(thread))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: following }}
+                    accessibilityLabel={following ? 'Following this thread. Tap to unfollow' : 'Follow this thread'}
+                    hitSlop={6}
+                    style={[styles.follow, { borderColor: c.line, backgroundColor: following ? c.accent : 'transparent' }]}>
+                    <Ionicons name={following ? 'notifications' : 'notifications-outline'} size={14} color={following ? INK : c.text} />
+                    <Text variant="mono" style={{ color: following ? INK : c.text }}>
+                      {following ? 'Following' : 'Follow'}
+                    </Text>
+                  </Pressable>
+                  {!isMine && (
+                    <View style={{ marginLeft: 'auto' }}>
+                      <MenuButton open={menu} onPress={() => setMenu((m) => !m)} name={name} />
+                    </View>
+                  )}
                   {isMine && canAct && (
                     <OwnActions
                       onEdit={() => setEditing(true)}
@@ -111,6 +133,12 @@ export default function ThreadScreen() {
                     />
                   )}
                 </View>
+                {menu && !isMine && <SafetyPanel post={thread} name={name} onClose={() => setMenu(false)} />}
+                {following && (
+                  <Text variant="caption" tone="textSecondary">
+                    You’ll see new replies in Activity (the bell on Community).
+                  </Text>
+                )}
               </>
             )}
           </Animated.View>
@@ -122,6 +150,11 @@ export default function ThreadScreen() {
             <View style={[styles.rule, { backgroundColor: c.line }]} />
           </View>
 
+          {hiddenCount > 0 && (
+            <Text variant="mono" tone="textMuted">
+              {hiddenCount} {hiddenCount === 1 ? 'reply' : 'replies'} hidden (reported or blocked)
+            </Text>
+          )}
           {replies.length === 0 && (
             <KipSays mood="think">{canAct ? 'No replies yet. Be the first to answer!' : 'Nobody replied to this one.'}</KipSays>
           )}
@@ -185,7 +218,8 @@ const styles = StyleSheet.create({
   crumb: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: Stroke.line, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 7 },
   op: { borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.lg, gap: Space.md },
   byline: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Space.lg, flexWrap: 'wrap' },
+  follow: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: Stroke.line, borderRadius: Radius.sm, paddingHorizontal: 8, paddingVertical: 4 },
   repliesHead: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.md },
   rule: { flex: 1, height: Stroke.bold },
   replying: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, paddingHorizontal: Space.lg, paddingVertical: 6 },

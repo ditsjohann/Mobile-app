@@ -103,3 +103,17 @@ What worked well: the quiz lock stopped Maya from skipping, the 25-minute timer 
 | Reminder time | “Remind me”: when it drops, 7 AM, 12 PM, 6 PM or 9 PM. |
 | Quick mode | Full / Quick switch on every lesson; Quick is the gist, the quiz and the challenge (about 2 minutes). Can be the default. |
 | Theme switch | Appearance: System / Light / Dark. |
+
+## Follow-up: steps 3 and 4 done (2 December)
+
+| Item | Status |
+|---|---|
+| More lessons per topic | 4 → 12 per topic (36 → 108). Short of the 15 suggested. A lesson now repeats after 108 days on *Surprise me* and after 12 days with one topic. |
+| “Go deeper” section | On all 108 lessons, collapsed at the end of “The lesson”. |
+| More diagrams | 10 new (15 in total): ice lattice, the four first flights, a pomodoro timeline, vinaigrette ratio, the browning temperature scale, seasons, moon phases, rule of thirds, one-point perspective, 4-7-8 breathing. |
+| Further-reading links for new lessons | Not done: only the first 36 lessons have them. |
+| Report and block | ··· on threads, replies and reviews: report (4 reasons) or block. Hidden for you immediately; live, 3 reports hide a post for everyone. Blocked people list with Unblock in Account & safety. |
+| Accounts and sync | Transfer code works in every mode (tested: second phone gets the learned days, name and follows). Live: email code sign-in that upgrades the anonymous account, profile sync table. Live part untested. |
+| Follow thread + reply notifications | Auto-follow your threads and threads you reply to, Follow button, Activity inbox, unread badge on Community. Push via a Supabase Edge Function (untested). |
+
+Browser tests: 17/17 for the new features, and 21/21 for the earlier feature suite.

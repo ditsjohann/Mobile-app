@@ -24,6 +24,7 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
 
 ## Features
 
+- **108 lessons, 12 per topic.** With *Surprise me* a lesson comes back after 108 days; with one topic, after 12.
 - **Six chapters per lesson** (tap a chapter in the top bar to jump; “mark as learned” unlocks after the quiz): a story, the lesson itself (with a step checklist), a worked example with a "Did you know?" note, hands-on practice, a 3-question quiz with explanations, and a challenge.
 - **Practice that changes with the topic**, in 8 interactive types (`src/components/activities/`):
   - **Write it**: text box with live word or haiku-syllable counters; save it or share it to the discussion
@@ -40,6 +41,9 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
   - **Reviews**: average and a bar per star level (tap one to filter), sort by Newest / Helpful / Highest / Lowest, “Read more” on long reviews, “Helpful” votes, and one review per person (yours is pinned at the top with Edit and Delete).
   - Past days’ rooms open read-only from the archive (“Open the room”).
 - **Your posts**: all your reviews, threads and replies in one place (Journey → Your posts), with open, edit and delete.
+- **Report and block**: the ··· on anyone else's thread, reply or review lets you report it (spam, harassment, off-topic, other) or block the person. Reported posts and blocked people disappear for you right away; live, a post is hidden for everyone after 3 reports. Unblock in Journey → Account & safety.
+- **Follow threads + Activity**: you follow threads you start or reply to (or tap Follow). New replies show in Activity (the bell on Community) with a badge on the Community tab. In demo mode Kip or a sample person answers a few seconds after you post, so you can see it work. Live, phones get a push notification (see below).
+- **Accounts and sync**: a **transfer code** (Account & safety → Copy my code / Use this code) moves your streak, notes, saves, follows and settings to another device, in any mode. Live, you can add your email (6-digit code, no password) and your profile syncs to every device you sign in on.
 - **Journey**: streak with milestones and **streak freezes** (earn one every 7 days, it covers a single missed day), a 5-week calendar colored by topic, topics explored, your mix, settings, and the archive of past Sparks.
 - **Settings**: sounds on/off, text size, appearance (System / Light / Dark), quick mode by default, and a daily reminder (phone app) either when the new page drops or at a time you pick.
 - **Quick mode**: a 2-minute version of any lesson (the gist, the quiz, the challenge). Switch with Full / Quick above the lesson.
@@ -48,7 +52,8 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
 - **Your notes**: a journal of everything you wrote in practice, searchable, with “Share or copy all”.
 - **Archive**: past Sparks go back as far as you like (“Show older days”). Links in posts are tappable.
 - **Sounds**: page rip, beat clicks with a 5-6-7-8 count-in, breathing chimes, right/wrong cues. Generated in `assets/sounds/`.
-- **Diagrams and sources**: hand-drawn figures for lessons that are easier to see (`src/components/figures.tsx`), and further-reading links for every lesson (`src/data/sources.ts`).
+- **Go deeper**: every lesson ends its main chapter with an optional, collapsed “Go deeper” section for people who want more.
+- **Diagrams and sources**: 15 hand-drawn figures for lessons that are easier to see (`src/components/figures.tsx`), and further-reading links for the first 36 lessons (`src/data/sources.ts`).
 - **Share** what you learned after finishing; renaming yourself updates your past posts.
 - Light and dark mode, iOS / Android / web from one codebase.
 
@@ -71,9 +76,12 @@ Out of the box the app runs in **demo mode**: everything is stored on the device
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Run `supabase/schema.sql` in the SQL editor.
-3. Enable **Anonymous sign-ins** (Authentication → Sign In / Providers).
+3. Enable **Anonymous** and **Email** sign-ins (Authentication → Sign In / Providers). For 6-digit codes, put `{{ .Token }}` in the “Magic link” and “Change email” email templates.
 4. `cp .env.example .env` and fill in your project URL and anon key.
 5. Restart `npx expo start`.
+6. Optional, reply push notifications: `supabase functions deploy notify-replies`, then add a Database Webhook on `posts` (INSERT) that calls it. Push tokens need an EAS build (`eas init` adds the project id).
+
+Untested so far: the email sign-in, profile sync, reports table and push function have only been checked against the type definitions, not a real Supabase project. The demo-mode versions of report, block, follow, Activity and transfer codes are tested in the browser.
 
 Users are signed in anonymously, posts/likes/completions are protected by row-level security (you can only post as yourself, and only about today’s Spark), and feeds update in real time via Supabase Realtime.
 
@@ -113,20 +121,23 @@ src/
     mine.tsx           Your posts
     notes.tsx          Your notes (practice journal)
     library.tsx        Search and browse lessons, saved lessons
+    activity.tsx       Replies in threads you follow
+    account.tsx        Account & sync, transfer code, reply alerts, blocked people
     mix.tsx            Choose your topic mix
   components/          UI building blocks, activities/, fx/, mascot
   constants/theme.ts   Colors, spacing, fonts, categories
-  data/lessons/        Lesson catalog: 36 lessons, 9 topics (types in data/types.ts)
+  data/lessons/        Lesson catalog: 108 lessons, 12 per topic (types in data/types.ts); data/deeper.ts
   hooks/               App state, community feed, time
   lib/daily.ts         Daily lesson selection
   lib/backend/         Backend interface + demo (local) and Supabase implementations
-supabase/schema.sql    Database, security policies, realtime
+supabase/schema.sql    Database, security policies, realtime, reports, follows, profiles
+supabase/functions/    notify-replies: push notifications for followed threads (untested)
 ```
 
 ## Roadmap ideas
 
 - Push notification when the new Spark unlocks (`expo-notifications`)
 - Images/video per lesson, and a CMS-backed catalog instead of a bundled one
-- Threaded replies, reporting & moderation, profanity filter
+- A moderator screen for reported posts, profanity filter
 - Share-card for “I learned X today”
 - Custom app icon & splash art

@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, INK, Radius, Stroke, type IconName } from '@/constants/theme';
+import { useActivity } from '@/hooks/use-activity';
 import { useColors } from '@/hooks/use-colors';
 import { useKeyboardVisible } from '@/hooks/use-keyboard';
 
@@ -28,6 +29,7 @@ export function InkTabBar({ state, descriptors, emitter, navigateToTab }: Bottom
   const insets = useSafeAreaInsets();
   const c = useColors();
   const keyboard = useKeyboardVisible();
+  const { unread } = useActivity();
   // Measure each tab, so the block always lands centered on the real tab position.
   const [slots, setSlots] = useState<Record<number, { x: number; w: number }>>({});
   const slot = slots[state.index];
@@ -53,6 +55,7 @@ export function InkTabBar({ state, descriptors, emitter, navigateToTab }: Bottom
           const focused = state.index === i;
           const label = descriptors[route.key].options.title ?? route.name;
           const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline'];
+          const badge = route.name === 'community' && unread > 0 ? (unread > 9 ? '9+' : String(unread)) : null;
           const onPress = () => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!focused && !event.defaultPrevented) {
@@ -71,9 +74,14 @@ export function InkTabBar({ state, descriptors, emitter, navigateToTab }: Bottom
               style={styles.item}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={label}>
+              accessibilityLabel={badge ? `${label}, ${unread} new ${unread === 1 ? 'reply' : 'replies'}` : label}>
               <View style={styles.iconBox}>
                 <Ionicons name={focused ? on : off} size={21} color={focused ? INK : c.textSecondary} />
+                {badge && (
+                  <View style={[styles.badge, { backgroundColor: c.danger, borderColor: c.line }]}>
+                    <Animated.Text style={[styles.badgeText, { color: c.background }]}>{badge}</Animated.Text>
+                  </View>
+                )}
               </View>
               <Animated.Text style={[styles.label, { color: focused ? c.text : c.textMuted }]}>{label}</Animated.Text>
             </Pressable>
@@ -90,5 +98,7 @@ const styles = StyleSheet.create({
   block: { position: 'absolute', left: 0, top: 7, width: BLOCK, height: 30, borderRadius: Radius.sm, borderWidth: Stroke.line },
   item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 7, gap: 5 },
   iconBox: { height: 30, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -2, right: -12, minWidth: 18, height: 18, paddingHorizontal: 3, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: Fonts.monoBold, fontSize: 10 },
   label: { fontFamily: Fonts.monoBold, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' },
 });

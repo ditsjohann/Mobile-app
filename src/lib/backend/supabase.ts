@@ -2,7 +2,7 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import type { Backend, DayStats, Post } from './types';
+import type { Backend, DayStats, Post, SyncedProfile } from './types';
 
 interface PostRow {
   id: string;
@@ -63,20 +63,22 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     return new Set((data ?? []).map((l: { post_id: string }) => l.post_id));
   };
 
+  const init = async () => {
+    const { data } = await db.auth.getSession();
+    if (data.session) {
+      userId = data.session.user.id;
+    } else {
+      const { data: signIn, error } = await db.auth.signInAnonymously();
+      if (error || !signIn.user) throw error ?? new Error('Anonymous sign-in failed');
+      userId = signIn.user.id;
+    }
+    return userId;
+  };
+
   return {
     mode: 'live',
-
-    async init() {
-      const { data } = await db.auth.getSession();
-      if (data.session) {
-        userId = data.session.user.id;
-      } else {
-        const { data: signIn, error } = await db.auth.signInAnonymously();
-        if (error || !signIn.user) throw error ?? new Error('Anonymous sign-in failed');
-        userId = signIn.user.id;
-      }
-      return userId;
-    },
+    accounts: true,
+    init,
 
     async listPosts({ day, lessonId }) {
       const [{ data: rows, error }, liked] = await Promise.all([
@@ -185,6 +187,79 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         ratingCount: Number(row.rating_count ?? 0),
         posts: Number(row.posts ?? 0),
       };
+    },
+
+    async report(post, reason) {
+      // A database trigger hides a post for everyone once 3 different people report it.
+      const { error } = await db.from('reports').upsert({ post_id: post.id, reason }, { onConflict: 'post_id,user_id', ignoreDuplicates: true });
+      if (error) throw error;
+    },
+
+    async setFollow(threadId, on) {
+      const { error } = on
+        ? await db.from('follows').upsert({ thread_id: threadId }, { onConflict: 'thread_id,user_id', ignoreDuplicates: true })
+        : await db.from('follows').delete().match({ thread_id: threadId, user_id: userId });
+      if (error) throw error;
+    },
+
+    async listReplies(threadIds) {
+      if (!threadIds.length) return [];
+      const { data, error } = await db
+        .from('posts')
+        .select('*')
+        .in('parent_id', threadIds.slice(0, 100))
+        .neq('author_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return (data as PostRow[]).map((r) => toPost(r, new Set()));
+    },
+
+    async savePushToken(token) {
+      const { error } = await db.from('push_tokens').upsert({ token, updated_at: new Date().toISOString() }, { onConflict: 'token' });
+      if (error) throw error;
+    },
+
+    async getEmail() {
+      const { data } = await db.auth.getUser();
+      return data.user?.email ?? null;
+    },
+
+    async sendCode(email) {
+      // First try to attach the email to this (anonymous) account, so your posts stay yours.
+      const { data } = await db.auth.getUser();
+      if (data.user?.is_anonymous) {
+        const { error } = await db.auth.updateUser({ email });
+        if (!error) return 'link';
+        if (!/already|registered|exists/i.test(error.message)) throw error;
+      }
+      // The email already has an account: sign in to that one instead.
+      const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) throw error;
+      return 'signin';
+    },
+
+    async verifyCode(email, code, flow) {
+      const { data, error } = await db.auth.verifyOtp({ email, token: code.trim(), type: flow === 'link' ? 'email_change' : 'email' });
+      if (error) throw error;
+      if (data.user) userId = data.user.id;
+      return userId;
+    },
+
+    async signOut() {
+      await db.auth.signOut();
+      return init();
+    },
+
+    async pullProfile(): Promise<SyncedProfile | null> {
+      const { data, error } = await db.from('profiles').select('data, updated_at').eq('user_id', userId).maybeSingle();
+      if (error) throw error;
+      return data ? { data: (data as { data: unknown }).data, updatedAt: (data as { updated_at: string }).updated_at } : null;
+    },
+
+    async pushProfile(profile) {
+      const { error } = await db.from('profiles').upsert({ user_id: userId, data: profile, updated_at: new Date().toISOString() });
+      if (error) throw error;
     },
 
     subscribe({ day, lessonId }, onChange) {

@@ -2,12 +2,17 @@ import { storage as AsyncStorage } from '@/lib/storage';
 
 import { LESSON_BY_ID } from '@/data/lessons';
 import type { Activity } from '@/data/types';
-import type { Backend, DayStats, NewPost, Post, SparkKey } from './types';
+import type { Backend, DayStats, NewPost, Post, ReportReason, SparkKey } from './types';
 
 const POSTS_KEY = 'spark:demo:posts:v1';
 const LIKES_KEY = 'spark:demo:likes:v1';
 const DONE_KEY = 'spark:demo:completions:v1';
 const USER_KEY = 'spark:demo:user:v1';
+const REPORTS_KEY = 'spark:demo:reports:v1';
+const ANSWERED_KEY = 'spark:demo:answered:v1';
+
+/** Demo only: how long before Kip or a sample person answers, so reply alerts can be tried. */
+export const DEMO_REPLY_DELAY = 8000;
 
 const roomKey = (k: SparkKey) => `${k.day}|${k.lessonId}`;
 const listeners = new Map<string, Set<() => void>>();
@@ -38,6 +43,12 @@ const BY_ACTIVITY: Record<Activity['type'], string[]> = {
   input: ['Typing the answers is way harder than multiple choice.', 'Needed one hint, then got the rest.'],
   recall: ['The memory test is wild. Got all six with the palace trick!', 'Forgot one word. Doing it again tonight.'],
 };
+const ANSWERS = [
+  'Good point. I hadn’t thought of it that way.',
+  'Same! Trying it again tomorrow.',
+  'Thanks, that helped me too.',
+  'Ha, that was my experience exactly.',
+];
 const GENERIC = ['Never would have picked this myself. That’s why I like this app.', 'Doing this one with my kids tonight.'];
 const THREAD_TITLE: Record<Activity['type'], string> = {
   order: 'Did anyone get the order right first try?',
@@ -154,12 +165,46 @@ export function createLocalBackend(): Backend {
     return decorate([...m.filter((p) => p.day === key.day && p.lessonId === key.lessonId), ...samplePosts(key)], liked);
   };
 
+  /**
+   * Demo only: a moment after you start a thread (Kip) or reply in one (a sample person),
+   * someone answers, once per thread. That's how follow + reply alerts can be tried offline.
+   */
+  const answerLater = (thread: { id: string; day: string; lessonId: string; authorId: string }, you: string, kind: 'thread' | 'reply') => {
+    setTimeout(async () => {
+      const done = new Set(await readJSON<string[]>(ANSWERED_KEY, []));
+      if (done.has(thread.id)) return;
+      done.add(thread.id);
+      await writeJSON(ANSWERED_KEY, [...done]);
+      const h = hash(thread.id);
+      const who = kind === 'thread' ? null : SAMPLE_PEOPLE[h % SAMPLE_PEOPLE.length];
+      const body =
+        kind === 'thread'
+          ? 'Thanks for starting this one! People who follow it get a note when someone replies. (Demo: I answer new threads so you can see how that works.)'
+          : `@${you} ${ANSWERS[h % ANSWERS.length]}`;
+      const posts = await readJSON<Post[]>(POSTS_KEY, []);
+      const answer = base({
+        id: uid(),
+        day: thread.day,
+        lessonId: thread.lessonId,
+        kind: 'reply',
+        parentId: thread.id,
+        body,
+        authorId: who ? `sample-a${h % 8}` : 'kip',
+        authorName: who ?? 'Kip',
+        createdAt: new Date().toISOString(),
+        sample: true,
+      });
+      await writeJSON(POSTS_KEY, [...posts, answer]);
+      emit(thread);
+    }, DEMO_REPLY_DELAY);
+  };
+
   const keyOf = (id: string): SparkKey | null => {
     const parts = id.split(':');
     return parts[0] === 's' ? { day: parts[2], lessonId: parts[3] } : null;
   };
 
-  return {
+  const api: Backend = {
     mode: 'demo',
 
     async init() {
@@ -218,6 +263,8 @@ export function createLocalBackend(): Backend {
       });
       await writeJSON(POSTS_KEY, [...kept, created]);
       emit(input);
+      if (input.kind === 'discussion') answerLater(created, input.authorName, 'thread');
+      if (input.kind === 'reply' && input.parentId) answerLater({ id: input.parentId, day: input.day, lessonId: input.lessonId, authorId: '' }, input.authorName, 'reply');
       return created;
     },
 
@@ -274,6 +321,43 @@ export function createLocalBackend(): Backend {
       };
     },
 
+    async report(post: Post, reason: ReportReason) {
+      const list = await readJSON<{ id: string; reason: ReportReason; at: string }[]>(REPORTS_KEY, []);
+      await writeJSON(REPORTS_KEY, [...list.filter((r) => r.id !== post.id), { id: post.id, reason, at: new Date().toISOString() }]);
+    },
+
+    async setFollow() {
+      // Follows live in the profile on this device.
+    },
+
+    async listReplies(threadIds) {
+      const threads = await Promise.all(threadIds.slice(0, 60).map((id) => api.getThread(id).catch(() => null)));
+      return threads
+        .flatMap((t) => t?.replies ?? [])
+        .filter((r) => r.authorId !== userId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+
+    async savePushToken() {},
+
+    accounts: false,
+    async getEmail() {
+      return null;
+    },
+    async sendCode(): Promise<never> {
+      throw new Error('Email sign-in needs the live server. Use a transfer code instead.');
+    },
+    async verifyCode(): Promise<never> {
+      throw new Error('Email sign-in needs the live server.');
+    },
+    async signOut() {
+      return userId;
+    },
+    async pullProfile() {
+      return null;
+    },
+    async pushProfile() {},
+
     subscribe(key, onChange) {
       const set = listeners.get(roomKey(key)) ?? new Set();
       set.add(onChange);
@@ -281,4 +365,5 @@ export function createLocalBackend(): Backend {
       return () => set.delete(onChange);
     },
   };
+  return api;
 }

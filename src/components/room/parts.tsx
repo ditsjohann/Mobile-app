@@ -5,7 +5,8 @@ import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withS
 
 import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
-import type { Post, PostEdit } from '@/lib/backend';
+import { useApp } from '@/hooks/use-app';
+import type { Post, PostEdit, ReportReason } from '@/lib/backend';
 import { timeAgo } from '@/lib/daily';
 import { Button } from '../button';
 import { LinkText } from '../link-text';
@@ -65,6 +66,108 @@ export function OwnActions({ onEdit, onDelete }: { onEdit: () => void; onDelete:
         </Text>
       </Pressable>
     </View>
+  );
+}
+
+/** The “…” button on other people's posts. */
+export function MenuButton({ open, onPress, name }: { open: boolean; onPress: () => void; name: string }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={`More options for ${name}’s post`}
+      style={[styles.menuBtn, { borderColor: open ? c.line : 'transparent', backgroundColor: open ? c.surfaceAlt : 'transparent' }]}>
+      <Ionicons name="ellipsis-horizontal" size={16} color={c.textSecondary} />
+    </Pressable>
+  );
+}
+
+const REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'harassment', label: 'Mean or harassing' },
+  { value: 'off-topic', label: 'Off-topic' },
+  { value: 'other', label: 'Something else' },
+];
+
+/** Report a post (hidden for you right away) or block its author. */
+export function SafetyPanel({ post, name, onClose }: { post: Post; name: string; onClose: () => void }) {
+  const c = useColors();
+  const app = useApp();
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const finish = (message: string, act: () => void) => {
+    setDone(message);
+    // Show the confirmation for a moment before the post disappears.
+    setTimeout(act, 1400);
+  };
+  if (done) {
+    return (
+      <Animated.View entering={FadeIn} style={[styles.panel, { borderColor: c.line, backgroundColor: c.successSoft }]} accessibilityLiveRegion="polite">
+        <Text variant="label">{done}</Text>
+      </Animated.View>
+    );
+  }
+  return (
+    <Animated.View entering={FadeIn} style={[styles.panel, { borderColor: c.line, backgroundColor: c.surface }]}>
+      <Text variant="overline" tone="textSecondary">
+        Report this post
+      </Text>
+      <View style={styles.reasons}>
+        {REASONS.map((r) => {
+          const on = reason === r.value;
+          return (
+            <Pressable
+              key={r.value}
+              onPress={() => setReason(r.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={[styles.reason, { borderColor: on ? c.line : c.border, backgroundColor: on ? c.accent : 'transparent' }]}>
+              <Text variant="mono" style={{ color: on ? INK : c.text }}>
+                {r.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.formRow}>
+        <Text variant="caption" tone="textSecondary" style={{ flex: 1 }}>
+          {app.mode === 'live' ? 'Hidden for you now. Three reports hide it for everyone.' : 'Hidden for you now.'}
+        </Text>
+        <Button
+          label="Report"
+          compact
+          disabled={!reason}
+          onPress={() => reason && finish('Thanks. Reported, and hidden for you.', () => app.report(post, reason))}
+        />
+      </View>
+      <View style={[styles.divider, { backgroundColor: c.border }]} />
+      <View style={styles.formRow}>
+        <Text variant="caption" tone="textSecondary" style={{ flex: 1 }}>
+          Block {name}: you won’t see anything they post. Undo it in Journey → Account & safety.
+        </Text>
+        <Button
+          label={confirmBlock ? 'Tap to confirm' : `Block`}
+          compact
+          variant={confirmBlock ? 'primary' : 'secondary'}
+          onPress={() => {
+            if (!confirmBlock) {
+              setConfirmBlock(true);
+              return;
+            }
+            finish(`${name} is blocked.`, () => app.block(post.authorId, name));
+          }}
+        />
+      </View>
+      <Pressable onPress={onClose} accessibilityRole="button" hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+        <Text variant="mono" style={{ textDecorationLine: 'underline' }}>
+          Cancel
+        </Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -258,6 +361,7 @@ export function ReviewCard({
   const c = useColors();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
   const long = post.body.length > 180;
   return (
     <Animated.View
@@ -293,7 +397,13 @@ export function ReviewCard({
           <View style={styles.actions}>
             <LikeButton post={post} onPress={onLike} label="Helpful" />
             {isMine && canEdit && onEdit && onDelete && <OwnActions onEdit={() => setEditing(true)} onDelete={onDelete} />}
+            {!isMine && (
+              <View style={{ marginLeft: 'auto' }}>
+                <MenuButton open={menu} onPress={() => setMenu((m) => !m)} name={name} />
+              </View>
+            )}
           </View>
+          {menu && <SafetyPanel post={post} name={name} onClose={() => setMenu(false)} />}
         </>
       )}
     </Animated.View>
@@ -373,6 +483,7 @@ export function ReplyItem({
 }) {
   const c = useColors();
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
   return (
     <Animated.View entering={FadeIn} style={[styles.reply, { borderLeftColor: isMine ? c.accent : c.border }]}>
       <Byline post={post} name={name} isMine={isMine} />
@@ -399,7 +510,13 @@ export function ReplyItem({
               </Pressable>
             )}
             {isMine && canAct && <OwnActions onEdit={() => setEditing(true)} onDelete={onDelete} />}
+            {!isMine && (
+              <View style={{ marginLeft: 'auto' }}>
+                <MenuButton open={menu} onPress={() => setMenu((m) => !m)} name={name} />
+              </View>
+            )}
           </View>
+          {menu && <SafetyPanel post={post} name={name} onClose={() => setMenu(false)} />}
         </>
       )}
     </Animated.View>
@@ -428,5 +545,10 @@ const styles = StyleSheet.create({
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 2, borderRadius: Radius.sm },
   barTrack: { flex: 1, height: 10, borderWidth: 1, borderRadius: 1, overflow: 'hidden' },
   barFill: { height: '100%' },
+  menuBtn: { borderWidth: 1, borderRadius: Radius.sm, paddingHorizontal: 6, paddingVertical: 2 },
+  panel: { borderWidth: Stroke.line, borderRadius: Radius.md, padding: Space.md, gap: Space.sm, marginTop: Space.xs },
+  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  reason: { borderWidth: Stroke.line, borderRadius: Radius.sm, paddingHorizontal: 8, paddingVertical: 5 },
+  divider: { height: 1, marginVertical: 2 },
   reply: { borderLeftWidth: 3, paddingLeft: Space.md, paddingVertical: Space.sm, gap: 6 },
 });

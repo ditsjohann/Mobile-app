@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { AvatarStack } from '@/components/post-item';
 import { RoomView } from '@/components/room/room-view';
 import { Text } from '@/components/text';
 import { Categories, INK, MaxWidth, Radius, Space, Stroke } from '@/constants/theme';
+import { useActivity } from '@/hooks/use-activity';
 import { useApp } from '@/hooks/use-app';
 import { useColors } from '@/hooks/use-colors';
 import { useCommunity } from '@/hooks/use-community';
@@ -21,6 +22,7 @@ export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: string }>();
   const app = useApp();
+  const { unread } = useActivity();
   const { day, lesson, key } = useSpark();
   const cat = Categories[lesson.category];
   const { posts, stats } = useCommunity(key);
@@ -45,9 +47,24 @@ export default function CommunityScreen() {
             <Text variant="display" style={{ fontSize: 40, lineHeight: 40 }}>
               Community
             </Text>
-            <Text variant="mono" tone={app.mode === 'live' ? 'success' : 'textMuted'}>
-              {app.mode === 'live' ? '● Live' : '○ Demo'}
-            </Text>
+            <View style={styles.titleRight}>
+              <Text variant="mono" tone={app.mode === 'live' ? 'success' : 'textMuted'}>
+                {app.mode === 'live' ? '● Live' : '○ Demo'}
+              </Text>
+              <Pressable
+                onPress={() => router.push('/activity')}
+                accessibilityRole="button"
+                accessibilityLabel={unread ? `Activity, ${unread} new ${unread === 1 ? 'reply' : 'replies'}` : 'Activity'}
+                hitSlop={6}
+                style={[styles.bell, { borderColor: c.line, backgroundColor: unread ? c.accent : c.surface }]}>
+                <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={18} color={unread ? INK : c.text} />
+                {unread > 0 && (
+                  <Text variant="mono" tone="ink">
+                    {unread > 9 ? '9+' : unread}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
           </View>
 
           <View style={[styles.room, { borderColor: c.line, backgroundColor: cat.tint }]}>
@@ -94,6 +111,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   column: { width: '100%', maxWidth: MaxWidth, alignSelf: 'center', paddingHorizontal: Space.xl },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: Space.lg },
+  titleRight: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  bell: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: Stroke.line, borderRadius: Radius.sm, paddingHorizontal: 8, height: 34 },
   room: { flexDirection: 'row', alignItems: 'center', gap: Space.md, padding: Space.md, borderRadius: Radius.md, borderWidth: Stroke.bold, marginBottom: Space.md },
   roomIcon: { width: 36, height: 36, borderWidth: Stroke.line, borderColor: INK, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   presence: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginBottom: Space.md },

@@ -7,7 +7,7 @@ const EMPTY: DayStats = { learners: 0, ratingAvg: null, ratingCount: 0, posts: 0
 
 /** Live posts + stats for one lesson on one day. Re-fetches whenever the backend reports a change. */
 export function useCommunity({ day, lessonId }: SparkKey) {
-  const { ready } = useApp();
+  const { ready, follow, isHidden } = useApp();
   const [posts, setPosts] = useState<Post[]>([]);
   const [stats, setStats] = useState<DayStats>(EMPTY);
   const room = `${day}|${lessonId}`;
@@ -46,10 +46,12 @@ export function useCommunity({ day, lessonId }: SparkKey) {
   const post = useCallback(
     async (input: NewPost) => {
       const created = await backend.createPost(input);
+      // You follow threads you start, so you hear about replies.
+      if (created.kind === 'discussion') follow(created);
       await refresh();
       return created;
     },
-    [refresh],
+    [refresh, follow],
   );
 
   const edit = useCallback(
@@ -84,12 +86,14 @@ export function useCommunity({ day, lessonId }: SparkKey) {
     [refresh],
   );
 
-  return { posts, stats, loading, error, refresh, post, edit, remove, toggleLike };
+  // Reported posts and blocked people are hidden for you.
+  const visible = posts.filter((p) => !isHidden(p));
+  return { posts: visible, stats, loading, error, refresh, post, edit, remove, toggleLike };
 }
 
 /** One thread with its replies, kept live while the room changes. */
 export function useThread(id: string) {
-  const { ready } = useApp();
+  const { ready, follow, isHidden } = useApp();
   const [data, setData] = useState<{ thread: Post; replies: Post[] } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [room, setRoom] = useState<SparkKey | null>(null);
@@ -125,9 +129,12 @@ export function useThread(id: string) {
   const reply = useCallback(
     async (input: NewPost) => {
       await backend.createPost(input);
+      // Replying follows the thread.
+      const thread = data?.thread;
+      if (thread) follow(thread);
       await refresh();
     },
-    [refresh],
+    [refresh, follow, data],
   );
   const edit = useCallback(
     async (p: Post, changes: PostEdit) => {
@@ -156,7 +163,19 @@ export function useThread(id: string) {
     [refresh],
   );
 
-  return { thread: data?.thread ?? null, replies: data?.replies ?? [], state, reply, edit, remove, toggleLike, refresh };
+  const hiddenThread = data?.thread && isHidden(data.thread);
+  return {
+    thread: data?.thread ?? null,
+    replies: (data?.replies ?? []).filter((r) => !isHidden(r)),
+    /** replies hidden because you reported them or blocked their author */
+    hiddenCount: (data?.replies ?? []).filter((r) => isHidden(r)).length,
+    state: hiddenThread ? ('hidden' as const) : state,
+    reply,
+    edit,
+    remove,
+    toggleLike,
+    refresh,
+  };
 }
 
 /** Everything you've posted, across all rooms. */

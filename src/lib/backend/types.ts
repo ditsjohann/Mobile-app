@@ -64,6 +64,16 @@ export interface PostEdit {
   rating?: number | null;
 }
 
+export type ReportReason = 'spam' | 'harassment' | 'off-topic' | 'other';
+
+/** How a sign-in code was requested: attach an email to this account, or sign in to an existing one. */
+export type CodeFlow = 'link' | 'signin';
+
+export interface SyncedProfile {
+  data: unknown;
+  updatedAt: string;
+}
+
 export interface Backend {
   /** 'demo' = on-device only; 'live' = shared globally via Supabase. */
   mode: 'demo' | 'live';
@@ -85,4 +95,28 @@ export interface Backend {
   getStats(key: SparkKey): Promise<DayStats>;
   /** Calls `onChange` whenever anything in that room changes. Returns unsubscribe. */
   subscribe(key: SparkKey, onChange: () => void): () => void;
+
+  // ---- Safety ----
+  /** Flags a post for moderators (live: hidden for everyone after 3 reports). */
+  report(post: Post, reason: ReportReason): Promise<void>;
+
+  // ---- Following ----
+  /** Records that you follow a thread (live: used for push notifications). */
+  setFollow(threadId: string, on: boolean): Promise<void>;
+  /** Replies by other people in these threads, newest first. */
+  listReplies(threadIds: string[]): Promise<Post[]>;
+  /** Saves this phone's push token (live only). */
+  savePushToken(token: string): Promise<void>;
+
+  // ---- Accounts (live only) ----
+  /** true when email sign-in and cloud sync are available. */
+  accounts: boolean;
+  getEmail(): Promise<string | null>;
+  sendCode(email: string): Promise<CodeFlow>;
+  /** Returns the (possibly new) user id. */
+  verifyCode(email: string, code: string, flow: CodeFlow): Promise<string>;
+  /** Signs out and starts a fresh anonymous session. Returns the new user id. */
+  signOut(): Promise<string>;
+  pullProfile(): Promise<SyncedProfile | null>;
+  pushProfile(data: unknown): Promise<void>;
 }

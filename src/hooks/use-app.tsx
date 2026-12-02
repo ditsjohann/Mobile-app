@@ -3,10 +3,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ThemePrefContext } from '@/hooks/use-colors';
 import { TextScaleContext } from '@/hooks/use-text-scale';
 
-import { backend } from '@/lib/backend';
+import { backend, type CodeFlow, type Post, type ReportReason } from '@/lib/backend';
 import { addDays, dayKeyFor, DEFAULT_PREFS, type DayKey, type Prefs } from '@/lib/daily';
 import { play, setSoundEnabled } from '@/lib/sound';
 import { storage } from '@/lib/storage';
+import { decodeTransfer, encodeTransfer } from '@/lib/transfer';
 
 const PROFILE_KEY = 'spark:profile:v2';
 
@@ -41,7 +42,23 @@ interface Profile {
   freezes: number;
   /** days a freeze covered */
   frozen: Record<DayKey, true>;
+  /** posts you reported (hidden for you) */
+  hidden: Record<string, true>;
+  /** people you blocked: authorId -> name */
+  blocked: Record<string, { name: string; at: string }>;
+  /** threads you follow */
+  following: Record<string, FollowedThread>;
+  /** last time you opened Activity */
+  activitySeenAt: string | null;
   settings: Settings;
+}
+
+export interface FollowedThread {
+  title: string;
+  day: DayKey;
+  lessonId: string;
+  /** when you started following: older replies don't count as new */
+  at: string;
 }
 
 export interface Settings {
@@ -56,6 +73,8 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   /** quick mode: the gist, the quiz and the challenge */
   quick: boolean;
+  /** push notifications for replies in threads you follow (live, phone app) */
+  replyAlerts: boolean;
 }
 
 const EMPTY: Profile = {
@@ -73,8 +92,42 @@ const EMPTY: Profile = {
   scores: {},
   freezes: 0,
   frozen: {},
-  settings: { sound: true, textScale: 1, reminder: false, reminderTime: 'release', theme: 'system', quick: false },
+  hidden: {},
+  blocked: {},
+  following: {},
+  activitySeenAt: null,
+  settings: { sound: true, textScale: 1, reminder: false, reminderTime: 'release', theme: 'system', quick: false, replyAlerts: false },
 };
+
+/** Combines two profiles (another device's, or a transfer code) without losing progress on either. */
+function mergeProfiles(base: Profile, other: Partial<Profile>, preferOther: boolean): Profile {
+  const o = { ...EMPTY, ...other, settings: { ...EMPTY.settings, ...other.settings } } as Profile;
+  const pick = <T,>(a: T, b: T) => (preferOther ? b : a);
+  const scores = { ...base.scores };
+  Object.entries(o.scores).forEach(([k, v]) => (scores[k] = Math.max(v, scores[k] ?? 0)));
+  const seen = [base.activitySeenAt, o.activitySeenAt].filter(Boolean).sort().pop() ?? null;
+  return {
+    name: o.name && preferOther ? o.name : base.name,
+    onboarded: base.onboarded || o.onboarded,
+    prefs: o.onboarded ? pick(base.prefs, o.prefs) : base.prefs,
+    learned: { ...o.learned, ...base.learned },
+    history: { ...o.history, ...base.history },
+    ratings: { ...o.ratings, ...base.ratings },
+    revealed: { ...o.revealed, ...base.revealed },
+    opened: { ...o.opened, ...base.opened },
+    skippedCarry: base.skippedCarry ?? o.skippedCarry,
+    bookmarks: { ...o.bookmarks, ...base.bookmarks },
+    notes: { ...o.notes, ...base.notes },
+    scores,
+    freezes: Math.max(base.freezes, o.freezes),
+    frozen: { ...o.frozen, ...base.frozen },
+    hidden: { ...o.hidden, ...base.hidden },
+    blocked: { ...o.blocked, ...base.blocked },
+    following: { ...o.following, ...base.following },
+    activitySeenAt: seen,
+    settings: pick(base.settings, o.settings),
+  };
+}
 
 interface AppState extends Profile {
   ready: boolean;
@@ -94,6 +147,29 @@ interface AppState extends Profile {
   saveNote(key: string, text: string): void;
   saveScore(key: string, score: number): void;
   setSettings(patch: Partial<Settings>): void;
+  // Safety
+  report(post: Post, reason: ReportReason): void;
+  block(authorId: string, name: string): void;
+  unblock(authorId: string): void;
+  /** shows posts you reported again */
+  unhideAll(): void;
+  /** true if this post should be hidden for you (reported, or its author blocked) */
+  isHidden(post: Post): boolean;
+  // Following
+  follow(thread: Post): void;
+  unfollow(threadId: string): void;
+  markActivitySeen(): void;
+  // Accounts & sync
+  /** email sign-in is available (live server) */
+  accounts: boolean;
+  email: string | null;
+  syncState: 'off' | 'synced' | 'syncing' | 'error';
+  sendCode(email: string): Promise<CodeFlow>;
+  verifyCode(email: string, code: string, flow: CodeFlow): Promise<void>;
+  signOut(): Promise<void>;
+  exportCode(): string;
+  /** Merges a transfer code into this device. Returns how many learned days it added. */
+  importCode(code: string): number;
   /** true right after a freeze saved the streak today (for a one-time message) */
   freezeUsedOn: DayKey | null;
 }
@@ -132,7 +208,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [freezeUsedOn, setFreezeUsedOn] = useState<DayKey | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState<AppState['syncState']>('off');
   const today = dayKeyFor();
+
+  /** Pulls your synced profile and merges it in (yours from the cloud wins for name and settings). */
+  const pullAndMerge = useCallback(async () => {
+    setSyncState('syncing');
+    try {
+      const remote = await backend.pullProfile();
+      if (remote?.data && typeof remote.data === 'object') setProfile((p) => mergeProfiles(p, remote.data as Partial<Profile>, true));
+      setSyncState('synced');
+    } catch {
+      setSyncState('error');
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -155,12 +245,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       try {
         setUserId(await backend.init());
+        if (backend.accounts) {
+          const mail = await backend.getEmail();
+          setEmail(mail);
+          if (mail) await pullAndMerge();
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Could not connect');
       }
       setReady(true);
     })();
-  }, []);
+  }, [pullAndMerge]);
+
+  // Signed in: push changes to the cloud a moment after they happen.
+  useEffect(() => {
+    if (!ready || !email) return;
+    const t = setTimeout(() => {
+      backend
+        .pushProfile(profile)
+        .then(() => setSyncState('synced'))
+        .catch(() => setSyncState('error'));
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [profile, ready, email]);
 
   useEffect(() => {
     if (ready) storage.setItem(PROFILE_KEY, JSON.stringify(profile)).catch(() => {});
@@ -185,6 +292,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Progress is kept locally; the global counter just misses this one.
     }
   }, []);
+
+  // Stable identity: screens call it from effect cleanups.
+  const markActivitySeen = useCallback(() => setProfile((p) => ({ ...p, activitySeenAt: new Date().toISOString() })), []);
 
   const value = useMemo<AppState>(() => {
     return {
@@ -217,8 +327,64 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }),
       saveNote: (key, text) => setProfile((p) => ({ ...p, notes: { ...p.notes, [key]: text } })),
       saveScore: (key, score) => setProfile((p) => ({ ...p, scores: { ...p.scores, [key]: score } })),
+
+      report: (post, reason) => {
+        setProfile((p) => ({ ...p, hidden: { ...p.hidden, [post.id]: true } }));
+        backend.report(post, reason).catch(() => {});
+      },
+      block: (authorId, name) => setProfile((p) => ({ ...p, blocked: { ...p.blocked, [authorId]: { name, at: new Date().toISOString() } } })),
+      unblock: (authorId) =>
+        setProfile((p) => {
+          const blocked = { ...p.blocked };
+          delete blocked[authorId];
+          return { ...p, blocked };
+        }),
+      unhideAll: () => setProfile((p) => ({ ...p, hidden: {} })),
+      isHidden: (post) => !!profile.hidden[post.id] || !!profile.blocked[post.authorId],
+
+      follow: (thread) => {
+        if (profile.following[thread.id]) return;
+        setProfile((p) => ({
+          ...p,
+          following: { ...p.following, [thread.id]: { title: thread.title ?? '', day: thread.day, lessonId: thread.lessonId, at: new Date().toISOString() } },
+        }));
+        if (!thread.sample) backend.setFollow(thread.id, true).catch(() => {});
+      },
+      unfollow: (threadId) => {
+        setProfile((p) => {
+          const following = { ...p.following };
+          delete following[threadId];
+          return { ...p, following };
+        });
+        backend.setFollow(threadId, false).catch(() => {});
+      },
+      markActivitySeen,
+
+      accounts: backend.accounts,
+      email,
+      syncState,
+      sendCode: (mail) => backend.sendCode(mail.trim().toLowerCase()),
+      verifyCode: async (mail, code, flow) => {
+        const id = await backend.verifyCode(mail.trim().toLowerCase(), code, flow);
+        setUserId(id);
+        setEmail(await backend.getEmail());
+        await pullAndMerge();
+      },
+      signOut: async () => {
+        setUserId(await backend.signOut());
+        setEmail(null);
+        setSyncState('off');
+      },
+      exportCode: () => encodeTransfer(profile),
+      importCode: (code) => {
+        const incoming = decodeTransfer(code) as Partial<Profile>;
+        const before = Object.keys(profile.learned).length;
+        const merged = mergeProfiles(profile, incoming, true);
+        setProfile(merged);
+        return Object.keys(merged.learned).length - before;
+      },
     };
-  }, [profile, ready, userId, error, markLearned, today, freezeUsedOn]);
+  }, [profile, ready, userId, error, markLearned, today, freezeUsedOn, email, syncState, pullAndMerge, markActivitySeen]);
 
   return (
     <Ctx.Provider value={value}>

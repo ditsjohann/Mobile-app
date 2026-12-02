@@ -1,14 +1,16 @@
 import { BigShouldersDisplay_800ExtraBold, BigShouldersDisplay_900Black } from '@expo-google-fonts/big-shoulders-display';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { Fonts, Palette } from '@/constants/theme';
+import { ActivityProvider } from '@/hooks/use-activity';
 import { AppProvider } from '@/hooks/use-app';
+import { onPushTap } from '@/lib/push';
 import { useScheme } from '@/hooks/use-colors';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -42,7 +44,9 @@ export default function RootLayout() {
 
   return (
     <AppProvider>
-      <Navigation />
+      <ActivityProvider>
+        <Navigation />
+      </ActivityProvider>
     </AppProvider>
   );
 }
@@ -56,6 +60,9 @@ function Navigation() {
     ...base,
     colors: { ...base.colors, background: c.background, card: c.surface, text: c.text, border: c.line, primary: c.text },
   };
+
+  // Tapping a reply notification opens that thread.
+  useEffect(() => onPushTap((url) => router.push(url as never)), []);
 
   return (
     <ThemeProvider value={theme}>
@@ -78,6 +85,8 @@ function Navigation() {
         <Stack.Screen name="mine" options={{ title: 'YOUR POSTS', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notes" options={{ title: 'YOUR NOTES', headerBackTitle: 'Back' }} />
         <Stack.Screen name="library" options={{ title: 'LIBRARY', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="activity" options={{ title: 'ACTIVITY', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="account" options={{ title: 'ACCOUNT & SAFETY', headerBackTitle: 'Back' }} />
       </Stack>
     </ThemeProvider>
   );

@@ -18,6 +18,7 @@ export function Button({
   color,
   compact,
   style,
+  accessibilityLabel,
 }: {
   label: string;
   onPress?: () => void;
@@ -28,6 +29,8 @@ export function Button({
   color?: string;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** defaults to the label */
+  accessibilityLabel?: string;
 }) {
   const c = useColors();
   const bg = variant === 'primary' ? (color ?? c.accent) : variant === 'secondary' ? c.surface : 'transparent';
@@ -36,7 +39,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       disabled={disabled || loading}
       style={[{ marginRight: offset, marginBottom: offset, opacity: disabled ? 0.4 : 1 }, style]}>
