@@ -6,7 +6,10 @@ import { Fonts, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
 import { Text } from './text';
 
-const H: Record<string, number> = { 'rosetta-stone': 230, 'north-star': 250, 'complementary-colors': 240, 'fibonacci-nature': 186, 'blue-sky': 220 };
+const H: Record<string, number> = { 'rosetta-stone': 230, 'north-star': 250, 'complementary-colors': 240, 'fibonacci-nature': 186, 'blue-sky': 220,
+  'ice-floats': 200, 'first-flight': 190, pomodoro: 120, vinaigrette: 220, maillard: 210, 'why-seasons': 200,
+  'moon-phases': 120, 'rule-of-thirds': 200, 'one-point-perspective': 200, 'breathing-478': 100,
+};
 
 /** Hand-drawn diagrams for lessons that are easier to see than to read. */
 export function LessonFigure({ lessonId, color }: { lessonId: string; color: string }) {
@@ -146,6 +149,241 @@ export function LessonFigure({ lessonId, color }: { lessonId: string; color: str
           <Rect x={0} y={190} width={300} height={2} fill={ink} />
           <Circle cx={150} cy={178} r={7} fill={c.surface} stroke={ink} strokeWidth={2} />
           {label(150, 210, 'YOU SEE BLUE FROM EVERY DIRECTION')}
+        </Svg>
+      );
+      break;
+    }
+    case 'ice-floats': {
+      caption = 'In liquid water, molecules tumble close together. Ice locks them into open hexagons, so it takes more room.';
+      const jumble = Array.from({ length: 26 }, (_, i) => [24 + ((i * 41) % 104), 46 + ((i * 29) % 112)]);
+      const hex = (cx: number, cy: number) => Array.from({ length: 6 }, (_, k) => [cx + 22 * Math.cos((Math.PI / 3) * k + Math.PI / 6), cy + 22 * Math.sin((Math.PI / 3) * k + Math.PI / 6)]);
+      const centers = [[196, 74], [234, 74], [215, 107], [253, 107], [196, 140], [234, 140]];
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 200">
+          <Rect x={14} y={34} width={124} height={136} fill={color} stroke={ink} strokeWidth={2} />
+          {jumble.map(([x, y], i) => (
+            <Circle key={i} cx={x} cy={y} r={5} fill={c.surface} stroke={ink} strokeWidth={1.5} />
+          ))}
+          {label(76, 190, 'WATER · DENSE')}
+          <Rect x={162} y={34} width={124} height={136} fill={c.surfaceAlt} stroke={ink} strokeWidth={2} />
+          {centers.map(([x, y], i) => (
+            <G key={i}>
+              <Polygon points={hex(x, y).map((p) => p.join(',')).join(' ')} fill="none" stroke={muted} strokeWidth={1.5} />
+              {hex(x, y).map(([px, py], k) => (
+                <Circle key={k} cx={px} cy={py} r={4} fill={c.surface} stroke={ink} strokeWidth={1.5} />
+              ))}
+            </G>
+          ))}
+          {label(224, 190, 'ICE · OPEN LATTICE')}
+          {label(150, 18, 'ICE IS ABOUT 9% LESS DENSE')}
+        </Svg>
+      );
+      break;
+    }
+    case 'first-flight': {
+      caption = 'The four flights of 17 December 1903, in feet. The last one went seven times farther than the first.';
+      const flights: [string, number][] = [['1 · ORVILLE', 120], ['2 · WILBUR', 175], ['3 · ORVILLE', 200], ['4 · WILBUR', 852]];
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 190">
+          {flights.map(([n, ft], i) => {
+            const y = 24 + i * 40;
+            const w = (ft / 852) * 270;
+            return (
+              <G key={n}>
+                {label(14, y - 4, n, 'start', muted)}
+                <Rect x={14} y={y} width={w} height={18} fill={i === 3 ? color : c.surfaceAlt} stroke={ink} strokeWidth={1.5} />
+                {label(w + 18 > 250 ? w + 8 : w + 20, y + 13, `${ft} FT`, w + 18 > 250 ? 'end' : 'start', i === 3 ? '#111110' : c.text)}
+              </G>
+            );
+          })}
+          <Line x1={14} y1={180} x2={284} y2={180} stroke={ink} strokeWidth={1.5} />
+        </Svg>
+      );
+      break;
+    }
+    case 'pomodoro': {
+      caption = 'Four 25-minute blocks, short breaks between, then a longer rest.';
+      const blocks: [number, boolean][] = [[25, true], [5, false], [25, true], [5, false], [25, true], [5, false], [25, true], [20, false]];
+      let x = 12;
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 120">
+          {blocks.map(([m, focus], i) => {
+            const w = m * 1.94;
+            const el = (
+              <G key={i}>
+                <Rect x={x} y={focus ? 36 : 50} width={w} height={focus ? 40 : 26} fill={focus ? color : c.surfaceAlt} stroke={ink} strokeWidth={1.5} />
+                {focus ? label(x + w / 2, 60, '25') : null}
+              </G>
+            );
+            x += w;
+            return el;
+          })}
+          {label(12, 24, 'FOCUS', 'start')}
+          {label(288, 24, 'LONG BREAK', 'end', muted)}
+          <Line x1={12} y1={92} x2={288} y2={92} stroke={ink} strokeWidth={1.5} />
+          {label(12, 108, '0 MIN', 'start', muted)}
+          {label(288, 108, '≈ 2¼ HOURS', 'end', muted)}
+        </Svg>
+      );
+      break;
+    }
+    case 'vinaigrette': {
+      caption = 'Start at 3 parts oil to 1 part acid. Mustard helps the two stay mixed.';
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 220">
+          <Rect x={96} y={14} width={84} height={18} fill={c.surfaceAlt} stroke={ink} strokeWidth={2} />
+          <Path d="M88 40 L188 40 L188 206 L88 206 Z" fill={c.surface} stroke={ink} strokeWidth={2.5} />
+          <Rect x={90} y={64} width={96} height={105} fill="#F2D25C" />
+          <Rect x={90} y={169} width={96} height={35} fill="#E8A87C" />
+          {[64, 99, 134, 169].map((y) => (
+            <Line key={y} x1={88} y1={y} x2={196} y2={y} stroke={ink} strokeWidth={1.5} strokeDasharray={y === 169 ? undefined : '3 3'} />
+          ))}
+          <Path d="M88 40 L188 40 L188 206 L88 206 Z" fill="none" stroke={ink} strokeWidth={2.5} />
+          {label(202, 120, '3 PARTS OIL', 'start')}
+          {label(202, 190, '1 PART ACID', 'start')}
+          {label(80, 120, 'OLIVE OIL', 'end', muted)}
+          {label(80, 190, 'VINEGAR', 'end', muted)}
+        </Svg>
+      );
+      break;
+    }
+    case 'maillard': {
+      caption = 'Water holds a wet surface near 100 °C. Browning needs it dry and hotter, roughly 140 °C and up.';
+      const y = (t: number) => 190 - ((t - 20) / 200) * 170;
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 210">
+          <Rect x={60} y={y(220)} width={22} height={y(20) - y(220)} fill={c.surfaceAlt} stroke={ink} strokeWidth={2} />
+          <Rect x={60} y={y(220)} width={22} height={y(140) - y(220)} fill={color} stroke={ink} strokeWidth={2} />
+          {[20, 60, 100, 140, 180, 220].map((t) => (
+            <G key={t}>
+              <Line x1={82} y1={y(t)} x2={90} y2={y(t)} stroke={ink} strokeWidth={1.5} />
+              {label(54, y(t) + 3, `${t}°`, 'end', muted)}
+            </G>
+          ))}
+          <Line x1={90} y1={y(100)} x2={288} y2={y(100)} stroke="#1E88E5" strokeWidth={2} strokeDasharray="5 4" />
+          {label(100, y(100) - 6, '100° · A WET SURFACE STALLS', 'start')}
+          <Line x1={90} y1={y(140)} x2={288} y2={y(140)} stroke={ink} strokeWidth={2} />
+          {label(100, y(140) - 6, 'MAILLARD BROWNING BEGINS', 'start')}
+          {label(100, y(200), 'CRUST · FLAVOUR · AROMA', 'start', muted)}
+          {label(100, y(60), 'PALE · STEAMED', 'start', muted)}
+        </Svg>
+      );
+      break;
+    }
+    case 'why-seasons': {
+      caption = 'The axis stays tilted the same way all year. In June the north leans sunward; in December the south does.';
+      const earth = (cx: number, lean: number, nm: string, sub: string) => (
+        <G>
+          <Circle cx={cx} cy={110} r={28} fill={color} stroke={ink} strokeWidth={2} />
+          <Line x1={cx - 30 * Math.sin(lean)} y1={110 + 40 * Math.cos(lean)} x2={cx + 30 * Math.sin(lean)} y2={110 - 40 * Math.cos(lean)} stroke={ink} strokeWidth={2} />
+          <Line x1={cx - 28} y1={110} x2={cx + 28} y2={110} stroke={ink} strokeWidth={1} strokeDasharray="3 3" />
+          {label(cx, 172, nm)}
+          {label(cx, 186, sub, 'middle', muted)}
+        </G>
+      );
+      const tilt = (23.4 * Math.PI) / 180;
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 200">
+          <Path d="M50 110 A100 46 0 0 1 250 110 A100 46 0 0 1 50 110" fill="none" stroke={muted} strokeWidth={1.5} strokeDasharray="4 4" />
+          <Circle cx={150} cy={110} r={20} fill={c.accent} stroke={ink} strokeWidth={2} />
+          {label(150, 82, 'SUN')}
+          {earth(50, tilt, 'JUNE', 'NORTH SUMMER')}
+          {earth(250, tilt, 'DECEMBER', 'SOUTH SUMMER')}
+          {label(150, 22, 'AXIS TILT ≈ 23.4°')}
+        </Svg>
+      );
+      break;
+    }
+    case 'moon-phases': {
+      caption = 'Half the Moon is always lit. The phase is how much of that half faces us.';
+      const names = ['NEW', 'WAX CRES', '1ST QTR', 'WAX GIB', 'FULL', 'WAN GIB', '3RD QTR', 'WAN CRES'];
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 120">
+          {names.map((n, i) => {
+            const cx = 20 + i * 37, cy = 52, r = 14;
+            const f = i / 8;
+            const k = Math.cos(2 * Math.PI * f) * r;
+            const right = f <= 0.5;
+            const d = `M${cx} ${cy - r} A${r} ${r} 0 0 ${right ? 1 : 0} ${cx} ${cy + r} A${Math.abs(k)} ${r} 0 0 ${(k > 0) === right ? 0 : 1} ${cx} ${cy - r}`;
+            return (
+              <G key={n}>
+                <Circle cx={cx} cy={cy} r={r} fill={c.surfaceAlt} stroke={ink} strokeWidth={1.5} />
+                {i !== 0 ? <Path d={d} fill={c.accent} stroke="none" /> : null}
+                <Circle cx={cx} cy={cy} r={r} fill="none" stroke={ink} strokeWidth={1.5} />
+                <SvgText x={cx} y={i % 2 ? 98 : 86} fill={c.text} fontSize={7.5} fontFamily={Fonts.monoBold} textAnchor="middle">
+                  {n}
+                </SvgText>
+              </G>
+            );
+          })}
+          {label(150, 18, 'ABOUT 29.5 DAYS, LEFT TO RIGHT')}
+        </Svg>
+      );
+      break;
+    }
+    case 'rule-of-thirds': {
+      caption = 'Two lines each way. Put the subject where they cross, and the horizon on a line.';
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 200">
+          <Rect x={30} y={16} width={240} height={168} fill={c.surfaceAlt} stroke={ink} strokeWidth={2} />
+          <Rect x={31} y={128} width={238} height={55} fill={color} />
+          {[110, 190].map((x) => (
+            <Line key={x} x1={x} y1={16} x2={x} y2={184} stroke={ink} strokeWidth={1.5} strokeDasharray="5 4" />
+          ))}
+          {[72, 128].map((y) => (
+            <Line key={y} x1={30} y1={y} x2={270} y2={y} stroke={ink} strokeWidth={1.5} strokeDasharray="5 4" />
+          ))}
+          <Path d="M190 128 L190 92 M178 98 L190 74 L202 98 Z" stroke={ink} strokeWidth={2} fill={c.accent} />
+          {[[110, 72], [190, 72], [110, 128], [190, 128]].map(([x, y]) => (
+            <Circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill={c.accent} stroke={ink} strokeWidth={1.5} />
+          ))}
+          {label(262, 122, 'HORIZON', 'end')}
+        </Svg>
+      );
+      break;
+    }
+    case 'one-point-perspective': {
+      caption = 'Every edge that runs away from you meets at one vanishing point on the horizon.';
+      const vp = [150, 70];
+      const box = [[60, 120], [130, 120], [130, 180], [60, 180]];
+      const back = box.map(([x, y]) => [x + (vp[0] - x) * 0.45, y + (vp[1] - y) * 0.45]);
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 200">
+          <Line x1={10} y1={70} x2={290} y2={70} stroke={ink} strokeWidth={1.5} />
+          {label(286, 62, 'HORIZON', 'end', muted)}
+          {box.map(([x, y], i) => (
+            <Line key={i} x1={x} y1={y} x2={vp[0]} y2={vp[1]} stroke={muted} strokeWidth={1} strokeDasharray="3 3" />
+          ))}
+          <Polygon points={back.map((p) => p.join(',')).join(' ')} fill={c.surfaceAlt} stroke={ink} strokeWidth={1.5} />
+          {box.map(([x, y], i) => (
+            <Line key={i} x1={x} y1={y} x2={back[i][0]} y2={back[i][1]} stroke={ink} strokeWidth={1.5} />
+          ))}
+          <Polygon points={box.map((p) => p.join(',')).join(' ')} fill={color} stroke={ink} strokeWidth={2} />
+          <Circle cx={vp[0]} cy={vp[1]} r={5} fill={c.accent} stroke={ink} strokeWidth={2} />
+          {label(150, 54, 'VANISHING POINT')}
+        </Svg>
+      );
+      break;
+    }
+    case 'breathing-478': {
+      caption = 'In for 4, hold for 7, out slowly for 8. The long exhale is the point.';
+      const parts: [string, number, string][] = [['IN', 4, color], ['HOLD', 7, c.surfaceAlt], ['OUT', 8, c.accent]];
+      let x = 12;
+      art = (
+        <Svg width="100%" height="100%" viewBox="0 0 300 100">
+          {parts.map(([n, s, fill]) => {
+            const w = (s / 19) * 276;
+            const el = (
+              <G key={n}>
+                <Rect x={x} y={26} width={w} height={36} fill={fill} stroke={ink} strokeWidth={1.5} />
+                {label(x + w / 2, 48, `${n} ${s}`, 'middle', '#111110')}
+              </G>
+            );
+            x += w;
+            return el;
+          })}
+          {label(12, 84, '0 S', 'start', muted)}
+          {label(288, 84, '19 S · REPEAT 4×', 'end', muted)}
         </Svg>
       );
       break;

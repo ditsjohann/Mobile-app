@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring, ZoomIn } from 'react-native-reanimated';
 
 import { Categories, Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import type { Lesson } from '@/data/types';
@@ -89,6 +89,7 @@ export function LessonChapters({
         ))}
         <LessonFigure lessonId={lesson.id} color={color} />
         {lesson.steps && <Steps key={lesson.id} steps={lesson.steps} color={color} />}
+        {lesson.deeper && <Deeper key={`d-${lesson.id}`} deeper={lesson.deeper} color={color} />}
       </Chapter>
 
       <Chapter n={3} title="Example" color={color} onLayoutY={(y) => onChapterY?.(2, y)}>
@@ -148,6 +149,42 @@ export function LessonChapters({
           </View>
         )}
       </Chapter>
+    </View>
+  );
+}
+
+/** Optional extra depth, collapsed by default. */
+function Deeper({ deeper, color }: { deeper: { title: string; body: string[] }; color: string }) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={[styles.deeper, { borderColor: c.line, backgroundColor: c.surface }]}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Go deeper: ${deeper.title}`}
+        style={styles.deeperHead}>
+        <View style={[styles.deeperIcon, { backgroundColor: color, borderColor: c.line }]}>
+          <Ionicons name="layers-outline" size={15} color={INK} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="overline" tone="textSecondary">
+            Go deeper
+          </Text>
+          <Text variant="label">{deeper.title}</Text>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.text} />
+      </Pressable>
+      {open && (
+        <Animated.View entering={FadeInDown.duration(250)} style={{ gap: Space.md, marginTop: Space.md }}>
+          {deeper.body.map((para, i) => (
+            <Text key={i} variant="body" style={styles.reading}>
+              {para}
+            </Text>
+          ))}
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -228,6 +265,9 @@ const styles = StyleSheet.create({
   check: { width: 26, height: 26, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   stepNum: { fontFamily: Fonts.monoBold, fontSize: 12 },
   challenge: { fontFamily: Fonts.display, fontSize: 34, lineHeight: 35, textTransform: 'uppercase' },
+  deeper: { borderWidth: Stroke.line, borderRadius: Radius.md, padding: Space.md, marginTop: Space.sm },
+  deeperHead: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  deeperIcon: { width: 30, height: 30, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   sources: { borderTopWidth: 1, paddingTop: Space.lg, marginTop: Space.lg, gap: Space.sm },
   source: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: 4 },
 });

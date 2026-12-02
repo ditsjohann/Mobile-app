@@ -1,13 +1,43 @@
+import { DEEPER } from '../deeper';
 import type { Lesson } from '../types';
 import { CREATIVITY } from './creativity';
+import { CREATIVITY_2 } from './creativity2';
 import { DANCE } from './dance';
+import { DANCE_2 } from './dance2';
 import { FOOD } from './food';
+import { FOOD_2 } from './food2';
 import { HISTORY } from './history';
+import { HISTORY_2 } from './history2';
 import { LANGUAGE } from './language';
+import { LANGUAGE_2 } from './language2';
 import { MIND } from './mind';
+import { MIND_2 } from './mind2';
 import { MOVEMENT } from './movement';
+import { MOVEMENT_2 } from './movement2';
 import { SCIENCE } from './science';
+import { SCIENCE_2 } from './science2';
 import { SKILL } from './skill';
+import { SKILL_2 } from './skill2';
 
-export const LESSONS: Lesson[] = [...SKILL, ...HISTORY, ...CREATIVITY, ...MOVEMENT, ...DANCE, ...SCIENCE, ...MIND, ...LANGUAGE, ...FOOD];
+export const LESSONS: Lesson[] = [
+  ...SKILL,
+  ...SKILL_2,
+  ...HISTORY,
+  ...HISTORY_2,
+  ...CREATIVITY,
+  ...CREATIVITY_2,
+  ...MOVEMENT,
+  ...MOVEMENT_2,
+  ...DANCE,
+  ...DANCE_2,
+  ...SCIENCE,
+  ...SCIENCE_2,
+  ...MIND,
+  ...MIND_2,
+  ...LANGUAGE,
+  ...LANGUAGE_2,
+  ...FOOD,
+  ...FOOD_2,
+].map((l) => (l.deeper ? l : { ...l, deeper: DEEPER[l.id] }));
+
 export const LESSON_BY_ID: Record<string, Lesson> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));

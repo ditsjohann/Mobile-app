@@ -42,4 +42,6 @@ export interface Lesson {
   activity: Activity;
   quiz: QuizQuestion[];
   challenge: string;
+  /** Optional extra depth for readers who want more. */
+  deeper?: { title: string; body: string[] };
 }
