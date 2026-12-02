@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Composer } from '@/components/composer';
 import { DotGrid } from '@/components/fx/dot-grid';
+import { LinkText } from '@/components/link-text';
 import { KipSays } from '@/components/mascot';
 import { Avatar } from '@/components/post-item';
 import { EditForm, LikeButton, OwnActions, ReplyItem, Tag } from '@/components/room/parts';
@@ -96,9 +97,7 @@ export default function ThreadScreen() {
                     </Text>
                   </View>
                 </View>
-                <Text variant="body" style={{ fontSize: 17, lineHeight: 27 }}>
-                  {thread.body}
-                </Text>
+                <LinkText style={{ fontSize: 17, lineHeight: 27 }}>{thread.body}</LinkText>
                 <View style={styles.actions}>
                   <LikeButton post={thread} onPress={() => toggleLike(thread)} />
                   {isMine && canAct && (

@@ -23,12 +23,14 @@ import { HoldButton } from '@/components/fx/hold-button';
 import { RollingText } from '@/components/fx/rolling-time';
 import { TearPage } from '@/components/fx/tear-page';
 import { TiltCard } from '@/components/fx/tilt-card';
-import { CHAPTERS, LessonChapters } from '@/components/lesson-body';
+import { CHAPTERS, LessonChapters, QUICK_CHAPTERS } from '@/components/lesson-body';
+import { Segmented } from '@/components/segmented';
 import { LessonHero } from '@/components/lesson-hero';
 import { KipSays } from '@/components/mascot';
 import { Stars } from '@/components/stars';
 import { Text } from '@/components/text';
 import { Categories, Fonts, INK, MaxWidth, Radius, Space, Stroke } from '@/constants/theme';
+import { useActiveDay } from '@/hooks/use-active-day';
 import { useApp } from '@/hooks/use-app';
 import { useColors } from '@/hooks/use-colors';
 import { useCommunity } from '@/hooks/use-community';
@@ -42,7 +44,11 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const app = useApp();
-  const { day, lesson, world, key } = useSpark();
+  const active = useActiveDay();
+  const { day, lesson, world, key } = useSpark(active.day);
+  const quick = app.settings.quick;
+  const chapters = quick ? QUICK_CHAPTERS : CHAPTERS;
+  const saved = Boolean(app.bookmarks[lesson.id]);
   const cat = Categories[lesson.category];
   const { stats, post } = useCommunity(key);
   const learned = Boolean(app.learned[day]);
@@ -81,11 +87,12 @@ export default function TodayScreen() {
   });
 
   const tear = () => {
-    app.reveal(day);
+    app.reveal(day, lesson.id);
     setBurst((b) => ({ n: b.n + 1, y: 0.35 }));
   };
   const complete = async () => {
     setBurst((b) => ({ n: b.n + 1, y: 0.8 }));
+    if (active.carried) active.keepOpen();
     await app.markLearned(day, lesson.id);
   };
   const shareResult = async () => {
@@ -110,7 +117,9 @@ export default function TodayScreen() {
   const date = dateFromKey(day);
   const kipLine = learned
     ? `Learned! ${app.streak > 1 ? `That’s a ${app.streak}-day streak.` : 'Come back tomorrow to start a streak.'}`
-    : `Six chapters on ${cat.label.toLowerCase()} today. Start with the story, then try it yourself.`;
+    : quick
+      ? `Quick mode: the gist, a ${lesson.quiz.length}-question quiz and a challenge. About 2 minutes.`
+      : `Six chapters on ${cat.label.toLowerCase()} today. Start with the story, then try it yourself.`;
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -130,7 +139,7 @@ export default function TodayScreen() {
                 {date.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })} · №{sparkNumber(day)}
               </Text>
               <Text variant="display" style={{ fontSize: 40, lineHeight: 40, marginTop: 4 }}>
-                Today’s Spark
+                {active.carried ? 'Yesterday’s Spark' : 'Today’s Spark'}
               </Text>
             </View>
             <Pressable onPress={() => router.push('/mix')} accessibilityLabel="Change your topic mix" style={[styles.square, { borderColor: c.line, backgroundColor: c.surface }]}>
@@ -144,6 +153,17 @@ export default function TodayScreen() {
               <Text style={styles.streakText}>{app.streak}</Text>
             </View>
           </Animated.View>
+
+          {active.carried && (
+            <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.carry, { borderColor: c.line, backgroundColor: c.accent }]}>
+              <KipSays mood={learned ? 'happy' : 'wow'} size={46}>
+                {learned
+                  ? 'Done! It counts for yesterday. Today’s page is waiting for you.'
+                  : `A new page dropped while you were on this one. Finish it before ${active.until} and it still counts for yesterday.`}
+              </KipSays>
+              <Button label="Go to today’s page" icon="arrow-forward" compact variant="secondary" onPress={active.leave} />
+            </Animated.View>
+          )}
 
           {!revealed ? (
             <TearPage
@@ -174,6 +194,27 @@ export default function TodayScreen() {
                 {app.mode === 'live' ? '● Live with the world' : '○ Demo mode · on this device'}
               </Text>
 
+              <View style={styles.modeRow}>
+                <View style={{ flex: 1 }}>
+                  <Segmented
+                    value={quick ? 'quick' : 'full'}
+                    onChange={(v) => app.setSettings({ quick: v === 'quick' })}
+                    options={[
+                      { value: 'full', label: `Full · ${lesson.minutes} min` },
+                      { value: 'quick', label: 'Quick · 2 min' },
+                    ]}
+                  />
+                </View>
+                <Pressable
+                  onPress={() => app.toggleBookmark(lesson.id, day)}
+                  accessibilityRole="button"
+                  accessibilityLabel={saved ? 'Remove from saved lessons' : 'Save this lesson'}
+                  accessibilityState={{ selected: saved }}
+                  style={[styles.square, { borderColor: c.line, backgroundColor: saved ? c.accent : c.surface }]}>
+                  <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? INK : c.text} />
+                </Pressable>
+              </View>
+
               <View style={{ marginTop: Space.xl, gap: Space.md }}>
                 {app.freezeUsedOn === day && (
                   <KipSays mood="wow">You missed yesterday, but a streak freeze kept your streak alive. Earn another every 7 days.</KipSays>
@@ -183,11 +224,13 @@ export default function TodayScreen() {
 
               <View onLayout={(e) => (chaptersTop.value = e.nativeEvent.layout.y)}>
                 <LessonChapters
+                  key={quick ? 'quick' : 'full'}
+                  quick={quick}
                   lesson={lesson}
                   note={app.notes[noteKey]}
                   bestScore={app.scores[noteKey]}
                   onSaveNote={(t) => app.saveNote(noteKey, t)}
-                  onShare={share}
+                  onShare={active.carried ? undefined : share}
                   onQuizDone={(s) => app.saveScore(noteKey, Math.max(s, app.scores[noteKey] ?? 0))}
                   onChapterY={(i, y) => {
                     const next = [...ys.value];
@@ -244,14 +287,18 @@ export default function TodayScreen() {
                           <KipSays mood="think" size={48}>
                             Finish the quiz first. It’s only {lesson.quiz.length} questions, then you can mark today as learned.
                           </KipSays>
-                          <Button label="Go to the quiz" icon="arrow-up" compact variant="secondary" onPress={() => jumpTo(4)} />
+                          <Button label="Go to the quiz" icon="arrow-up" compact variant="secondary" onPress={() => jumpTo(quick ? 1 : 4)} />
                         </View>
                       )}
                       <Button
                         label="Join the discussion"
                         icon="chatbubbles-outline"
                         variant="secondary"
-                        onPress={() => router.navigate({ pathname: '/community', params: { tab: 'discussion' } })}
+                        onPress={() =>
+                          active.carried
+                            ? router.push({ pathname: '/room/[day]', params: { day, id: lesson.id } })
+                            : router.navigate({ pathname: '/community', params: { tab: 'discussion' } })
+                        }
                       />
                     </View>
                   }
@@ -274,8 +321,19 @@ export default function TodayScreen() {
               </Text>
             </View>
             <View style={styles.segments}>
-              {CHAPTERS.map((name, i) => (
-                <Segment key={name} i={i} name={name} ys={ys} top={chaptersTop} scrollY={scrollY} viewport={height} color={cat.tint} onPress={() => jumpTo(i)} />
+              {chapters.map((name, i) => (
+                <Segment
+                  key={name}
+                  i={i}
+                  last={i === chapters.length - 1}
+                  name={name}
+                  ys={ys}
+                  top={chaptersTop}
+                  scrollY={scrollY}
+                  viewport={height}
+                  color={cat.tint}
+                  onPress={() => jumpTo(i)}
+                />
               ))}
             </View>
           </View>
@@ -296,8 +354,10 @@ function Segment({
   viewport,
   color,
   onPress,
+  last,
 }: {
   onPress: () => void;
+  last: boolean;
   i: number;
   name: string;
   ys: SharedValue<number[]>;
@@ -309,7 +369,7 @@ function Segment({
   const c = useColors();
   const fill = useAnimatedStyle(() => {
     const start = top.value + ys.value[i];
-    const end = i < 5 ? top.value + ys.value[i + 1] : start + 400;
+    const end = !last ? top.value + ys.value[i + 1] : start + 400;
     const read = scrollY.value + viewport * 0.45;
     const k = end > start ? Math.min(1, Math.max(0, (read - start) / (end - start))) : 0;
     return { width: `${k * 100}%` };
@@ -380,6 +440,8 @@ const styles = StyleSheet.create({
   stamp: { borderWidth: 2.5, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 4, transform: [{ rotate: '-6deg' }] },
   stampText: { fontFamily: Fonts.display, fontSize: 24, lineHeight: 26, color: INK, textTransform: 'uppercase', letterSpacing: 1 },
   rateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: Stroke.line, paddingTop: Space.md },
+  carry: { borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.md, gap: Space.md, marginBottom: Space.lg },
+  modeRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginTop: Space.lg },
   locked: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.md, padding: Space.md, gap: Space.md },
   rateLabel: { fontFamily: Fonts.monoBold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', color: INK },
   sticky: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 10, borderBottomWidth: Stroke.bold },

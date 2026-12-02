@@ -5,10 +5,11 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform } from 'react-native';
 
 import { Fonts, Palette } from '@/constants/theme';
 import { AppProvider } from '@/hooks/use-app';
+import { useScheme } from '@/hooks/use-colors';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -22,8 +23,6 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
 }
 
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const c = Palette[scheme];
   const [loaded, fontError] = useFonts({
     BigShouldersDisplay_800ExtraBold,
     BigShouldersDisplay_900Black,
@@ -41,6 +40,17 @@ export default function RootLayout() {
 
   if (!loaded && !fontError) return null;
 
+  return (
+    <AppProvider>
+      <Navigation />
+    </AppProvider>
+  );
+}
+
+/** Lives inside AppProvider so it can follow the in-app theme setting. */
+function Navigation() {
+  const scheme = useScheme();
+  const c = Palette[scheme];
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
@@ -49,25 +59,26 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={theme}>
-      <AppProvider>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <Stack
-          screenOptions={{
-            headerTitleStyle: { fontFamily: Fonts.monoBold, fontSize: 13 },
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.background },
-            contentStyle: { backgroundColor: c.background },
-          }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="lesson/[day]" options={{ title: '', headerBackTitle: 'Back' }} />
-          <Stack.Screen name="mix" options={{ presentation: 'modal', title: 'YOUR MIX' }} />
-          <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="thread/[id]" options={{ title: 'THREAD', headerBackTitle: 'Back' }} />
-          <Stack.Screen name="thread/new" options={{ presentation: 'modal', title: 'NEW THREAD' }} />
-          <Stack.Screen name="room/[day]" options={{ title: 'ROOM', headerBackTitle: 'Back' }} />
-          <Stack.Screen name="mine" options={{ title: 'YOUR POSTS', headerBackTitle: 'Back' }} />
-        </Stack>
-      </AppProvider>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerTitleStyle: { fontFamily: Fonts.monoBold, fontSize: 13 },
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: c.background },
+          headerTintColor: c.text,
+          contentStyle: { backgroundColor: c.background },
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="lesson/[day]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="mix" options={{ presentation: 'modal', title: 'YOUR MIX' }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="thread/[id]" options={{ title: 'THREAD', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="thread/new" options={{ presentation: 'modal', title: 'NEW THREAD' }} />
+        <Stack.Screen name="room/[day]" options={{ title: 'ROOM', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="mine" options={{ title: 'YOUR POSTS', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="notes" options={{ title: 'YOUR NOTES', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="library" options={{ title: 'LIBRARY', headerBackTitle: 'Back' }} />
+      </Stack>
     </ThemeProvider>
   );
 }

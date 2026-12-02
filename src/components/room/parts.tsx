@@ -8,6 +8,7 @@ import { useColors } from '@/hooks/use-colors';
 import type { Post, PostEdit } from '@/lib/backend';
 import { timeAgo } from '@/lib/daily';
 import { Button } from '../button';
+import { LinkText } from '../link-text';
 import { Avatar } from '../post-item';
 import { Stars } from '../stars';
 import { Text } from '../text';
@@ -281,9 +282,7 @@ export function ReviewCard({
       ) : (
         <>
           <Stars value={post.rating ?? 0} size={16} />
-          <Text variant="body" numberOfLines={open || !long ? undefined : 4}>
-            {post.body}
-          </Text>
+          <LinkText numberOfLines={open || !long ? undefined : 4}>{post.body}</LinkText>
           {long && (
             <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" hitSlop={6}>
               <Text variant="mono" style={{ textDecorationLine: 'underline' }}>
@@ -388,7 +387,7 @@ export function ReplyItem({
         />
       ) : (
         <>
-          <Text variant="body">{post.body}</Text>
+          <LinkText>{post.body}</LinkText>
           <View style={styles.actions}>
             <LikeButton post={post} onPress={onLike} />
             {canAct && (

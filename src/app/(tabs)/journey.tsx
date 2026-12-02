@@ -17,7 +17,8 @@ import { useColors } from '@/hooks/use-colors';
 import { useToday } from '@/hooks/use-today';
 import { Segmented } from '@/components/segmented';
 import { addDays, dateFromKey, dayIndex, formatDay, lessonById, sparkFor } from '@/lib/daily';
-import { releaseTimeLocal, setDailyReminder } from '@/lib/reminders';
+import { Chips } from '@/components/room/room-view';
+import { reminderLabel, REMINDER_TIMES, setDailyReminder } from '@/lib/reminders';
 
 const WEEKS = 5;
 const MILESTONES = [3, 7, 14, 30, 60, 100, 365];
@@ -45,7 +46,10 @@ export default function JourneyScreen() {
     return Array.from({ length: WEEKS }, (_, r) => days.slice(r * 7, r * 7 + 7));
   }, [today]);
 
-  const past = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, -(i + 1))).filter((d) => dayIndex(d) >= 0), [today]);
+  const [archiveDays, setArchiveDays] = useState(14);
+  const firstDay = Math.min(archiveDays, dayIndex(today));
+  const past = useMemo(() => Array.from({ length: firstDay }, (_, i) => addDays(today, -(i + 1))), [today, firstDay]);
+  const moreArchive = dayIndex(today) > archiveDays;
 
   const byCategory = useMemo(() => {
     const counts = {} as Record<CategoryId, number>;
@@ -175,20 +179,31 @@ export default function JourneyScreen() {
         <Button label="Change mix" icon="options" compact variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/mix')} />
       </Card>
 
-      <Pressable
-        onPress={() => router.push('/mine')}
-        accessibilityRole="link"
-        accessibilityLabel="Your posts"
-        style={({ pressed }) => [styles.mineLink, { borderColor: c.line, backgroundColor: c.surface, transform: [{ translateX: pressed ? 2 : 0 }] }]}>
-        <Ionicons name="document-text-outline" size={20} color={c.text} />
-        <View style={{ flex: 1 }}>
-          <Text variant="label">Your posts</Text>
-          <Text variant="caption" tone="textSecondary">
-            Your reviews, threads and replies, all in one place
-          </Text>
-        </View>
-        <Ionicons name="arrow-forward" size={18} color={c.text} />
-      </Pressable>
+      <View style={{ gap: Space.sm, marginTop: Space.xxl }}>
+        {(
+          [
+            ['/library', 'library-outline', 'Library', `Search every lesson · ${Object.keys(app.bookmarks).length} saved`],
+            ['/notes', 'create-outline', 'Your notes', `${Object.keys(app.notes).length} things you wrote in practice`],
+            ['/mine', 'document-text-outline', 'Your posts', 'Your reviews, threads and replies'],
+          ] as const
+        ).map(([href, icon, label, sub]) => (
+          <Pressable
+            key={href}
+            onPress={() => router.push(href)}
+            accessibilityRole="link"
+            accessibilityLabel={label}
+            style={({ pressed }) => [styles.mineLink, { borderColor: c.line, backgroundColor: c.surface, transform: [{ translateX: pressed ? 2 : 0 }] }]}>
+            <Ionicons name={icon} size={20} color={c.text} />
+            <View style={{ flex: 1 }}>
+              <Text variant="label">{label}</Text>
+              <Text variant="caption" tone="textSecondary">
+                {sub}
+              </Text>
+            </View>
+            <Ionicons name="arrow-forward" size={18} color={c.text} />
+          </Pressable>
+        ))}
+      </View>
 
       {/* Settings */}
       <Section title="Settings" />
@@ -224,7 +239,7 @@ export default function JourneyScreen() {
           <View style={{ flex: 1 }}>
             <Text variant="label">Daily reminder</Text>
             <Text variant="caption" tone="textSecondary">
-              {reminderMsg ?? `When the new page drops: ${releaseTimeLocal()} your time`}
+              {reminderMsg ?? `Every day: ${reminderLabel(app.settings.reminderTime)}`}
             </Text>
           </View>
           <Switch
@@ -233,13 +248,56 @@ export default function JourneyScreen() {
             trackColor={{ true: c.accent, false: c.surfaceAlt }}
             thumbColor={c.line}
             onValueChange={async (v) => {
-              const r = await setDailyReminder(v);
+              const r = await setDailyReminder(v, app.settings.reminderTime);
               if (r === 'scheduled' || r === 'off') {
                 app.setSettings({ reminder: v });
-                setReminderMsg(r === 'scheduled' ? `On: every day at ${releaseTimeLocal()}` : null);
+                setReminderMsg(r === 'scheduled' ? `On: every day, ${reminderLabel(app.settings.reminderTime)}` : null);
               } else if (r === 'denied') setReminderMsg('Notifications are blocked. Allow them in your phone settings.');
               else setReminderMsg(Platform.OS === 'web' ? 'Reminders work in the phone app.' : 'Reminders aren’t available here.');
             }}
+          />
+        </View>
+        <View style={{ gap: Space.sm }}>
+          <Text variant="mono" tone="textSecondary">
+            Remind me
+          </Text>
+          <Chips
+            value={app.settings.reminderTime}
+            onChange={async (t) => {
+              app.setSettings({ reminderTime: t });
+              if (app.settings.reminder) {
+                const r = await setDailyReminder(true, t);
+                setReminderMsg(r === 'scheduled' ? `On: every day, ${reminderLabel(t)}` : null);
+              }
+            }}
+            options={REMINDER_TIMES.map((t) => ({ value: t as string, label: t === 'release' ? 'When it drops' : reminderLabel(t) }))}
+          />
+        </View>
+        <View style={{ gap: Space.sm }}>
+          <Text variant="label">Appearance</Text>
+          <Segmented
+            value={app.settings.theme}
+            onChange={(v) => app.setSettings({ theme: v })}
+            options={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+          />
+        </View>
+        <View style={styles.settingRow}>
+          <View style={{ flex: 1 }}>
+            <Text variant="label">Quick mode by default</Text>
+            <Text variant="caption" tone="textSecondary">
+              The gist, the quiz and the challenge. About 2 minutes.
+            </Text>
+          </View>
+          <Switch
+            value={app.settings.quick}
+            onValueChange={(v) => app.setSettings({ quick: v })}
+            accessibilityLabel="Quick mode by default"
+            trackColor={{ true: c.accent, false: c.surfaceAlt }}
+            thumbColor={c.line}
           />
         </View>
       </Card>
@@ -313,7 +371,7 @@ export default function JourneyScreen() {
           const l = lessonOn(d);
           const cat = Categories[l.category];
           return (
-            <Animated.View key={d} entering={FadeInDown.delay(250 + i * 35).duration(350)}>
+            <Animated.View key={d} entering={FadeInDown.delay(250 + Math.min(i, 14) * 35).duration(350)}>
               <Pressable
                 onPress={() => router.push({ pathname: '/lesson/[day]', params: { day: d, id: l.id } })}
                 style={({ pressed }) => [
@@ -345,6 +403,16 @@ export default function JourneyScreen() {
           );
         })}
       </Card>
+      {moreArchive && (
+        <Button
+          label="Show older days"
+          icon="chevron-down"
+          compact
+          variant="secondary"
+          style={{ alignSelf: 'flex-start', marginTop: Space.md }}
+          onPress={() => setArchiveDays((n) => n + 30)}
+        />
+      )}
     </Screen>
   );
 }
@@ -375,7 +443,7 @@ const styles = StyleSheet.create({
   rule: { flex: 1, height: Stroke.bold },
   mixRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  mineLink: { flexDirection: 'row', alignItems: 'center', gap: Space.md, borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.lg, marginTop: Space.xxl },
+  mineLink: { flexDirection: 'row', alignItems: 'center', gap: Space.md, borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.lg },
   gridRow: { flexDirection: 'row', gap: 5 },
   weekday: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, height: 36, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },

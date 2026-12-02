@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { ThemePrefContext } from '@/hooks/use-colors';
 import { TextScaleContext } from '@/hooks/use-text-scale';
 
 import { backend } from '@/lib/backend';
@@ -26,6 +27,12 @@ interface Profile {
   ratings: Record<DayKey, number>;
   /** days whose page you've torn off */
   revealed: Record<DayKey, true>;
+  /** dayKey -> the lesson you opened that day (keeps it if the day rolls over mid-lesson) */
+  opened: Record<DayKey, string>;
+  /** a day whose unfinished lesson you chose to leave behind after the switch */
+  skippedCarry: DayKey | null;
+  /** lessonId -> the day you saved it from */
+  bookmarks: Record<string, { day: DayKey; at: string }>;
   /** `${day}:${lessonId}` -> your written answer */
   notes: Record<string, string>;
   /** `${day}:${lessonId}` -> quiz score */
@@ -41,8 +48,14 @@ export interface Settings {
   sound: boolean;
   /** text size multiplier */
   textScale: number;
-  /** daily reminder when the new page drops (phone app only) */
+  /** daily reminder (phone app only) */
   reminder: boolean;
+  /** 'release' = when the new page drops, else "HH:MM" local time */
+  reminderTime: string;
+  /** 'system' follows the phone */
+  theme: 'system' | 'light' | 'dark';
+  /** quick mode: the gist, the quiz and the challenge */
+  quick: boolean;
 }
 
 const EMPTY: Profile = {
@@ -53,11 +66,14 @@ const EMPTY: Profile = {
   history: {},
   ratings: {},
   revealed: {},
+  opened: {},
+  skippedCarry: null,
+  bookmarks: {},
   notes: {},
   scores: {},
   freezes: 0,
   frozen: {},
-  settings: { sound: true, textScale: 1, reminder: false },
+  settings: { sound: true, textScale: 1, reminder: false, reminderTime: 'release', theme: 'system', quick: false },
 };
 
 interface AppState extends Profile {
@@ -72,7 +88,9 @@ interface AppState extends Profile {
   finishOnboarding(prefs: Prefs): void;
   markLearned(day: DayKey, lessonId: string): Promise<void>;
   rememberRating(day: DayKey, rating: number): void;
-  reveal(day: DayKey): void;
+  reveal(day: DayKey, lessonId: string): void;
+  skipCarry(day: DayKey): void;
+  toggleBookmark(lessonId: string, day: DayKey): void;
   saveNote(key: string, text: string): void;
   saveScore(key: string, score: number): void;
   setSettings(patch: Partial<Settings>): void;
@@ -187,7 +205,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       finishOnboarding: (prefs) => setProfile((p) => ({ ...p, prefs, onboarded: true })),
       markLearned,
       rememberRating: (day, rating) => setProfile((p) => ({ ...p, ratings: { ...p.ratings, [day]: rating } })),
-      reveal: (day) => setProfile((p) => ({ ...p, revealed: { ...p.revealed, [day]: true } })),
+      reveal: (day, lessonId) =>
+        setProfile((p) => ({ ...p, revealed: { ...p.revealed, [day]: true }, opened: { ...p.opened, [day]: lessonId } })),
+      skipCarry: (day) => setProfile((p) => ({ ...p, skippedCarry: day })),
+      toggleBookmark: (lessonId, day) =>
+        setProfile((p) => {
+          const next = { ...p.bookmarks };
+          if (next[lessonId]) delete next[lessonId];
+          else next[lessonId] = { day, at: new Date().toISOString() };
+          return { ...p, bookmarks: next };
+        }),
       saveNote: (key, text) => setProfile((p) => ({ ...p, notes: { ...p.notes, [key]: text } })),
       saveScore: (key, score) => setProfile((p) => ({ ...p, scores: { ...p.scores, [key]: score } })),
     };
@@ -195,7 +222,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
-      <TextScaleContext.Provider value={profile.settings.textScale}>{children}</TextScaleContext.Provider>
+      <ThemePrefContext.Provider value={profile.settings.theme}>
+        <TextScaleContext.Provider value={profile.settings.textScale}>{children}</TextScaleContext.Provider>
+      </ThemePrefContext.Provider>
     </Ctx.Provider>
   );
 }

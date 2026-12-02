@@ -14,7 +14,9 @@ import { Chapter } from './chapter';
 import { Quiz } from './quiz';
 import { Text } from './text';
 
-export const CHAPTERS = ['Story', 'Lesson', 'Example', 'Practice', 'Quiz', 'Challenge'] as const;
+export const CHAPTERS = ['Story', 'Lesson', 'Example', 'Practice', 'Quiz', 'Challenge'];
+/** Quick mode: about two minutes. */
+export const QUICK_CHAPTERS = ['Gist', 'Quiz', 'Challenge'];
 
 /**
  * The full lesson in six chapters. The final chapter's content (completion
@@ -29,7 +31,9 @@ export function LessonChapters({
   onQuizDone,
   onChapterY,
   finale,
+  quick = false,
 }: {
+  quick?: boolean;
   lesson: Lesson;
   note?: string;
   bestScore?: number;
@@ -43,6 +47,29 @@ export function LessonChapters({
   const color = Categories[lesson.category].tint;
   return (
     <View>
+      {quick ? (
+        <>
+      <Chapter n={1} title="The gist" color={color} onLayoutY={(y) => onChapterY?.(0, y)}>
+        <Text variant="mono" tone="textSecondary">
+          Quick mode · about 2 minutes · switch to Full lesson for the story, example and practice
+        </Text>
+        <Text variant="body" style={[styles.reading, styles.lead]}>
+          {lesson.lesson[0]}
+        </Text>
+        {lesson.steps && <Steps key={lesson.id} steps={lesson.steps} color={color} />}
+        <View style={[styles.sticky, { backgroundColor: c.accent, borderColor: c.line }]}>
+          <View style={styles.stickyHead}>
+            <Ionicons name="bulb" size={16} color={INK} />
+            <Text style={styles.stickyLabel}>Did you know?</Text>
+          </View>
+          <Text variant="bodyMedium" tone="ink">
+            {lesson.fact}
+          </Text>
+        </View>
+      </Chapter>
+        </>
+      ) : (
+        <>
       <Chapter n={1} title="Story" color={color} onLayoutY={(y) => onChapterY?.(0, y)}>
         <View style={[styles.story, { borderLeftColor: color }]}>
           <Text variant="heading" style={{ fontSize: 19 }}>
@@ -88,11 +115,13 @@ export function LessonChapters({
         <ActivityView activity={lesson.activity} color={color} note={note} onSaveNote={onSaveNote} onShare={onShare} />
       </Chapter>
 
-      <Chapter n={5} title="Quiz" color={color} onLayoutY={(y) => onChapterY?.(4, y)}>
+        </>
+      )}
+      <Chapter n={quick ? 2 : 5} title="Quiz" color={color} onLayoutY={(y) => onChapterY?.(quick ? 1 : 4, y)}>
         <Quiz questions={lesson.quiz} color={color} best={bestScore} onFinish={onQuizDone} />
       </Chapter>
 
-      <Chapter n={6} title="Your challenge" color={color} onLayoutY={(y) => onChapterY?.(5, y)}>
+      <Chapter n={quick ? 3 : 6} title="Your challenge" color={color} onLayoutY={(y) => onChapterY?.(quick ? 2 : 5, y)}>
         <Text style={[styles.challenge, { color: c.text }]}>{lesson.challenge}</Text>
         {finale}
         {SOURCES[lesson.id] && (

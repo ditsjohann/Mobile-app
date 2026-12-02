@@ -9,11 +9,22 @@ export function releaseTimeLocal() {
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
+/** Reminder choices: when the page drops, or a fixed local time. */
+export const REMINDER_TIMES = ['release', '07:00', '12:00', '18:00', '21:00'] as const;
+
+export function reminderLabel(time: string) {
+  if (time === 'release') return `When it drops (${releaseTimeLocal()})`;
+  const [h, m] = time.split(':').map(Number);
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 /**
- * Schedules (or cancels) a daily local notification for the moment the new
- * page drops. Phone app only; browsers return 'unsupported'.
+ * Schedules (or cancels) a daily local notification, either when the new page
+ * drops or at a time you pick. Phone app only; browsers return 'unsupported'.
  */
-export async function setDailyReminder(on: boolean): Promise<ReminderResult> {
+export async function setDailyReminder(on: boolean, time = 'release'): Promise<ReminderResult> {
   if (Platform.OS === 'web') return 'unsupported';
   // Loaded lazily so the web build never touches the native module.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -30,9 +41,16 @@ export async function setDailyReminder(on: boolean): Promise<ReminderResult> {
       handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
     });
     const at = new Date();
-    at.setUTCHours(24, 0, 0, 0);
+    if (time === 'release') at.setUTCHours(24, 0, 0, 0);
+    else {
+      const [h, m] = time.split(':').map(Number);
+      at.setHours(h, m, 0, 0);
+    }
     await N.scheduleNotificationAsync({
-      content: { title: 'A new page just dropped', body: 'Tear off today’s Spark. Kip is waiting!' },
+      content:
+        time === 'release'
+          ? { title: 'A new page just dropped', body: 'Tear off today’s Spark. Kip is waiting!' }
+          : { title: 'Time for today’s Spark', body: 'One new thing, a few minutes. Kip is waiting!' },
       trigger: { type: N.SchedulableTriggerInputTypes.DAILY, hour: at.getHours(), minute: at.getMinutes(), channelId: 'daily' },
     });
     return 'scheduled';

@@ -41,7 +41,12 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
   - Past days’ rooms open read-only from the archive (“Open the room”).
 - **Your posts**: all your reviews, threads and replies in one place (Journey → Your posts), with open, edit and delete.
 - **Journey**: streak with milestones and **streak freezes** (earn one every 7 days, it covers a single missed day), a 5-week calendar colored by topic, topics explored, your mix, settings, and the archive of past Sparks.
-- **Settings**: sounds on/off, text size (Normal / Large / Largest), and a daily reminder when the new page drops (phone app).
+- **Settings**: sounds on/off, text size, appearance (System / Light / Dark), quick mode by default, and a daily reminder (phone app) either when the new page drops or at a time you pick.
+- **Quick mode**: a 2-minute version of any lesson (the gist, the quiz, the challenge). Switch with Full / Quick above the lesson.
+- **Finish what you started**: if the new page drops while you're mid-lesson, you keep yesterday's lesson for 3 more hours and finishing it still counts for yesterday.
+- **Library**: search every lesson’s text, filter by topic, and see your saved (bookmarked) lessons.
+- **Your notes**: a journal of everything you wrote in practice, searchable, with “Share or copy all”.
+- **Archive**: past Sparks go back as far as you like (“Show older days”). Links in posts are tappable.
 - **Sounds**: page rip, beat clicks with a 5-6-7-8 count-in, breathing chimes, right/wrong cues. Generated in `assets/sounds/`.
 - **Diagrams and sources**: hand-drawn figures for lessons that are easier to see (`src/components/figures.tsx`), and further-reading links for every lesson (`src/data/sources.ts`).
 - **Share** what you learned after finishing; renaming yourself updates your past posts.
@@ -106,6 +111,8 @@ src/
     thread/new.tsx     Start a thread
     room/[day].tsx     A past day's room (read-only)
     mine.tsx           Your posts
+    notes.tsx          Your notes (practice journal)
+    library.tsx        Search and browse lessons, saved lessons
     mix.tsx            Choose your topic mix
   components/          UI building blocks, activities/, fx/, mascot
   constants/theme.ts   Colors, spacing, fonts, categories

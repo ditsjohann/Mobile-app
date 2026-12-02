@@ -151,6 +151,16 @@ export function sparkFor(day: DayKey, prefs: Prefs): { lesson: Lesson; world: bo
   return { lesson, world: lesson.id === world.id };
 }
 
+/** The most recent day (up to `today`) a lesson was its topic's lesson of the day. */
+export function lastDayFor(lesson: Lesson, today: DayKey): DayKey {
+  const n = ORDER[lesson.category].length;
+  for (let k = 0; k < n; k++) {
+    const d = addDays(today, -k);
+    if (lessonFor(lesson.category, d).id === lesson.id) return d;
+  }
+  return today;
+}
+
 export function lessonById(id: string | undefined): Lesson | undefined {
   return id ? LESSON_BY_ID[id] : undefined;
 }

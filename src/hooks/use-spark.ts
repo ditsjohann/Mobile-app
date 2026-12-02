@@ -9,6 +9,8 @@ export function useSpark(dayArg?: DayKey) {
   const app = useApp();
   const learnedLesson = lessonById(app.history[day]);
   const spark = sparkFor(day, app.prefs);
-  const lesson = learnedLesson ?? spark.lesson;
-  return { day, lesson, world: learnedLesson ? spark.lesson.id === learnedLesson.id && spark.world : spark.world, key: { day, lessonId: lesson.id } };
+  // For earlier days, show the lesson you actually opened (your mix may have changed since).
+  const openedLesson = day !== today ? lessonById(app.opened[day]) : undefined;
+  const lesson = learnedLesson ?? openedLesson ?? spark.lesson;
+  return { day, lesson, world: spark.lesson.id === lesson.id && spark.world, key: { day, lessonId: lesson.id } };
 }

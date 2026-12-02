@@ -89,3 +89,17 @@ What worked well: the quiz lock stopped Maya from skipping, the 25-minute timer 
 3. **Content**: more lessons per topic (aim for 15 or more), a “go deeper” section, more diagrams.
 4. **Before going live**: report and block, then accounts and sync, then reply notifications and follow thread.
 5. **Social and growth**: profiles, friends, reactions and photos, share-image card, badges and XP, class groups for teachers.
+
+## Follow-up: steps 1 and 2 done (2 December)
+
+| Item | Status |
+|---|---|
+| Midnight switch takes away an open lesson | Fixed. If you tore off yesterday's page and haven't finished it, you keep it for 3 hours after the new page drops, with a banner and a “Go to today’s page” button. Finishing it counts for yesterday (Supabase rule updated so this also works live). Tested: Aisha's 17:50 → 18:00 scenario now ends with streak 1. |
+| Notes journal | New “Your notes” page: every saved practice answer, searchable, “Share or copy all” to keep or print. |
+| Bookmarks | Save button on Today and on past lessons; “★ Saved” in the Library. |
+| Search & browse | New Library: full-text search of all lessons, topic filters. |
+| Longer archive | “Show older days” extends Past Sparks back to launch. |
+| Clickable links | Links in threads, replies, reviews and your posts open in the browser. |
+| Reminder time | “Remind me”: when it drops, 7 AM, 12 PM, 6 PM or 9 PM. |
+| Quick mode | Full / Quick switch on every lesson; Quick is the gist, the quiz and the challenge (about 2 minutes). Can be the default. |
+| Theme switch | Appearance: System / Light / Dark. |

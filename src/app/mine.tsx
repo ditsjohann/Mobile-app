@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
+import { LinkText } from '@/components/link-text';
 import { KipSays } from '@/components/mascot';
 import { EditForm, OwnActions } from '@/components/room/parts';
 import { Screen } from '@/components/screen';
@@ -113,9 +114,7 @@ function MineItem({ post, onEdit, onDelete }: { post: Post; onEdit: (e: { title?
               {post.title}
             </Text>
           )}
-          <Text variant="body" numberOfLines={4}>
-            {post.body}
-          </Text>
+          <LinkText numberOfLines={4}>{post.body}</LinkText>
           <View style={styles.foot}>
             <Text variant="mono" tone="textSecondary">
               ♥ {post.likes}

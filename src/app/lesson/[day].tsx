@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 
 import { Button } from '@/components/button';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { TiltCard } from '@/components/fx/tilt-card';
 import { LessonChapters } from '@/components/lesson-body';
@@ -12,6 +13,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { Space } from '@/constants/theme';
 import { useApp } from '@/hooks/use-app';
+import { useColors } from '@/hooks/use-colors';
 import { useCommunity } from '@/hooks/use-community';
 import { useSpark } from '@/hooks/use-spark';
 import { useToday } from '@/hooks/use-today';
@@ -37,6 +39,7 @@ export default function PastLessonScreen() {
 
 function PastLesson({ day, id }: { day: string; id?: string }) {
   const app = useApp();
+  const c = useColors();
   const spark = useSpark(day);
   const lesson = lessonById(id) ?? spark.lesson;
   const noteKey = `${day}:${lesson.id}`;
@@ -45,7 +48,21 @@ function PastLesson({ day, id }: { day: string; id?: string }) {
 
   return (
     <Screen safeTop={false}>
-      <Stack.Screen options={{ title: formatDay(day, { weekday: 'short', month: 'short' }).toUpperCase() }} />
+      <Stack.Screen
+        options={{
+          title: formatDay(day, { weekday: 'short', month: 'short' }).toUpperCase(),
+          headerRight: () => (
+            <Pressable
+              onPress={() => app.toggleBookmark(lesson.id, day)}
+              accessibilityRole="button"
+              accessibilityLabel={app.bookmarks[lesson.id] ? 'Remove from saved lessons' : 'Save this lesson'}
+              hitSlop={10}
+              style={{ paddingHorizontal: Space.md }}>
+              <Ionicons name={app.bookmarks[lesson.id] ? 'bookmark' : 'bookmark-outline'} size={22} color={c.text} />
+            </Pressable>
+          ),
+        }}
+      />
       <TiltCard>
         <LessonHero lesson={lesson} spark={sparkNumber(day)} world={spark.world && spark.lesson.id === lesson.id} />
       </TiltCard>

@@ -6,6 +6,7 @@ import { Fonts, INK, Radius, Space, Stroke } from '@/constants/theme';
 import { useColors } from '@/hooks/use-colors';
 import type { Post } from '@/lib/backend';
 import { timeAgo } from '@/lib/daily';
+import { LinkText } from './link-text';
 import { Kip } from './mascot';
 import { Stars } from './stars';
 import { Text } from './text';
@@ -71,9 +72,7 @@ export function PostItem({ post, isMine, myName, onLike }: { post: Post; isMine:
             <Stars value={post.rating} size={14} />
           </View>
         )}
-        <Text variant="body" style={{ marginTop: 4 }}>
-          {post.body}
-        </Text>
+        <LinkText style={{ marginTop: 4 }}>{post.body}</LinkText>
       </View>
       <Pressable onPress={like} hitSlop={10} style={styles.like} accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}>
         <Animated.View style={heartStyle}>

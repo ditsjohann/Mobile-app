@@ -118,8 +118,9 @@ create trigger posts_only_author_edits before update on public.posts for each ro
 create policy "like as self"   on public.post_likes for insert with check (user_id = auth.uid());
 create policy "unlike as self" on public.post_likes for delete using (user_id = auth.uid());
 
+-- Today, or yesterday (a lesson you started can be finished for a few hours after the new page drops).
 create policy "complete today as self" on public.completions for insert
-  with check (user_id = auth.uid() and day = (now() at time zone 'utc')::date);
+  with check (user_id = auth.uid() and day between (now() at time zone 'utc')::date - 1 and (now() at time zone 'utc')::date);
 
 -- Realtime ------------------------------------------------------------------
 alter publication supabase_realtime add table public.posts, public.completions;
