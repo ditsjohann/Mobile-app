@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Categories, CATEGORY_IDS, Fonts, INK, Radius, Space, Stroke, type CategoryId, type IconName } from '@/constants/theme';
+import { GENRES } from '@/data/lessons';
 import { useColors } from '@/hooks/use-colors';
 import type { Prefs } from '@/lib/daily';
 import { Button } from './button';
@@ -80,6 +81,9 @@ export function MixPicker({ initial, cta, onSave }: { initial: Prefs; cta: strin
                     <Text style={[styles.tileBlurb, { color: on ? INK : c.textSecondary }]} numberOfLines={2}>
                       {cat.blurb}
                     </Text>
+                    <Text style={[styles.tileGenres, { color: on ? INK : c.textMuted }]} numberOfLines={2}>
+                      {(GENRES[id] ?? []).join(' · ')}
+                    </Text>
                   </Pressable>
                 </Animated.View>
               );
@@ -138,4 +142,5 @@ const styles = StyleSheet.create({
   box: { width: 16, height: 16, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   tileLabel: { fontFamily: Fonts.display, fontSize: 20, lineHeight: 21, textTransform: 'uppercase' },
   tileBlurb: { fontFamily: Fonts.medium, fontSize: 11, lineHeight: 14 },
+  tileGenres: { fontFamily: Fonts.monoBold, fontSize: 9, letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 4 },
 });

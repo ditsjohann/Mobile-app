@@ -26,7 +26,13 @@ export type Activity =
       minWords?: number;
     }
   | { type: 'input'; prompt: string; questions: { q: string; answers: string[]; hint?: string }[] }
-  | { type: 'recall'; prompt: string; items: string[]; decoys: string[]; seconds: number };
+  | { type: 'recall'; prompt: string; items: string[]; decoys: string[]; seconds: number }
+  | {
+      type: 'estimate';
+      prompt: string;
+      /** Guess a number on a slider; within `tolerance` of the answer counts as right. */
+      questions: { q: string; min: number; max: number; step: number; answer: number; tolerance: number; unit?: string; why: string }[];
+    };
 
 export interface Lesson {
   id: string;
@@ -44,4 +50,6 @@ export interface Lesson {
   challenge: string;
   /** Optional extra depth for readers who want more. */
   deeper?: { title: string; body: string[] };
+  /** A sub-genre within the topic, e.g. Dance → Latin. Filled from data/genres.ts if missing. */
+  genre?: string;
 }

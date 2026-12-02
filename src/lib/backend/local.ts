@@ -42,6 +42,7 @@ const BY_ACTIVITY: Record<Activity['type'], string[]> = {
   reflect: ['Writing it down made it stick.', 'I saved mine to read again next week.'],
   input: ['Typing the answers is way harder than multiple choice.', 'Needed one hint, then got the rest.'],
   recall: ['The memory test is wild. Got all six with the palace trick!', 'Forgot one word. Doing it again tonight.'],
+  estimate: ['My guesses were way off on the second one!', 'Got two inside the range. The slider is fun.'],
 };
 const ANSWERS = [
   'Good point. I hadn’t thought of it that way.',
@@ -59,6 +60,7 @@ const THREAD_TITLE: Record<Activity['type'], string> = {
   reflect: 'Share what you wrote',
   input: 'Which answer tripped you up?',
   recall: 'How many words did you remember?',
+  estimate: 'How close were your guesses?',
 };
 const SAMPLE_REVIEWS = [
   { rating: 5, body: 'Short, clear, and I actually did it.' },

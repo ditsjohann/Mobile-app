@@ -74,9 +74,29 @@ export type CategoryId =
   | 'science'
   | 'mind'
   | 'language'
-  | 'food';
+  | 'food'
+  | 'music'
+  | 'nature'
+  | 'money'
+  | 'tech'
+  | 'culture';
 
-export const CATEGORY_IDS: CategoryId[] = ['skill', 'history', 'creativity', 'movement', 'dance', 'science', 'mind', 'language', 'food'];
+export const CATEGORY_IDS: CategoryId[] = [
+  'skill',
+  'history',
+  'creativity',
+  'movement',
+  'dance',
+  'science',
+  'mind',
+  'language',
+  'food',
+  'music',
+  'nature',
+  'money',
+  'tech',
+  'culture',
+];
 
 /** Flat poster colors. Text on them is always ink. */
 export const Categories: Record<CategoryId, { label: string; icon: IconName; tint: string; blurb: string }> = {
@@ -84,9 +104,14 @@ export const Categories: Record<CategoryId, { label: string; icon: IconName; tin
   history: { label: 'History', icon: 'hourglass', tint: '#D8B283', blurb: 'Moments that changed the world' },
   creativity: { label: 'Creativity', icon: 'color-palette', tint: '#B9A3FF', blurb: 'Drawing, writing, color' },
   movement: { label: 'Movement', icon: 'body', tint: '#46DB9C', blurb: 'Strength, mobility, posture' },
-  dance: { label: 'Dance', icon: 'musical-notes', tint: '#FF94C8', blurb: 'Steps you can use tonight' },
+  dance: { label: 'Dance', icon: 'footsteps', tint: '#FF94C8', blurb: 'Steps you can use tonight' },
   science: { label: 'Science', icon: 'flask', tint: '#62B9FF', blurb: 'How the world actually works' },
   mind: { label: 'Mind', icon: 'leaf', tint: '#AEBBD0', blurb: 'Calm, focus, wellbeing' },
   language: { label: 'Language', icon: 'chatbubbles', tint: '#FFB443', blurb: 'Words, signs, alphabets' },
   food: { label: 'Food', icon: 'restaurant', tint: '#FF7070', blurb: 'Kitchen skills and food science' },
+  music: { label: 'Music', icon: 'musical-notes', tint: '#3FD0C9', blurb: 'Rhythm, chords, listening' },
+  nature: { label: 'Nature', icon: 'flower', tint: '#A8C66C', blurb: 'Trees, birds, weather, outdoors' },
+  money: { label: 'Money', icon: 'wallet', tint: '#E3E86A', blurb: 'Saving, budgeting, smart choices' },
+  tech: { label: 'Tech', icon: 'hardware-chip', tint: '#9AA7FF', blurb: 'Digital skills and how computers think' },
+  culture: { label: 'Culture', icon: 'earth', tint: '#E9A07A', blurb: 'Customs, festivals, ideas worldwide' },
 };

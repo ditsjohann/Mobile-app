@@ -24,7 +24,11 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
 
 ## Features
 
-- **108 lessons, 12 per topic.** With *Surprise me* a lesson comes back after 108 days; with one topic, after 12.
+- **14 topics, 138 lessons.** Skill, History, Creativity, Movement, Dance, Science, Mind, Language and Food have 12 lessons each; the new Music, Nature, Money, Tech and Culture have 6 each. With *Surprise me* a lesson comes back after 138 days.
+- **Genres** inside every topic (Dance → Latin, Swing, Ballroom, Street; Music → Rhythm, Theory, Listening, Instruments…). Shown on each lesson and on the topic picker, and filterable in the Library.
+- **Tutorial video on every lesson** (`src/components/video/`): a short animated, narrated clip (the phone's text-to-speech via `expo-speech`, following the Sounds setting), with chapters, pause and replay. Movement and dance lessons get an animated stick-figure demo of the move (`src/data/clips.ts`); others animate the steps, key ideas, a fact and the challenge. Drawn live, so no video files to download.
+- **Example pictures**: swipeable galleries of illustrated examples (all 12 Creativity lessons, e.g. four pictures for “Draw a face”) in `src/components/examples.tsx`.
+- **The Journal**: illustrated long-read articles (blog posts) that go deeper than a lesson, with pictures, tips and pull quotes (`src/data/articles.ts`). Five so far, covering every Creativity lesson; lessons link to their article.
 - **Six chapters per lesson** (tap a chapter in the top bar to jump; “mark as learned” unlocks after the quiz): a story, the lesson itself (with a step checklist), a worked example with a "Did you know?" note, hands-on practice, a 3-question quiz with explanations, and a challenge.
 - **Practice that changes with the topic**, in 8 interactive types (`src/components/activities/`):
   - **Write it**: text box with live word or haiku-syllable counters; save it or share it to the discussion
@@ -35,6 +39,7 @@ Each day is a page on a tear-off pad. The look is ink on paper with sharp corner
   - **True or false**: one card at a time with explanations
   - **Type the answer**: checked answers, hints after a miss
   - **Memory test**: memorize words against the clock, then pick them out from decoys
+  - **Estimate it**: guess a number on a slider, lock it in, and see how close you were
 - **Your mix**: choose *Surprise me* (one random topic a day, the same for the whole world) or pick topics. Everyone learning a topic on a given day gets the same lesson and shares one discussion room.
 - **Community rooms**: every lesson on every day has a room with two parts:
   - **Threads**, a small blog per lesson: start a thread (title + text), open it to read and reply, reply to someone with @mention, like posts, and sort by Active / New / Top. Kip pins a “Show your result” thread.
@@ -123,10 +128,13 @@ src/
     library.tsx        Search and browse lessons, saved lessons
     activity.tsx       Replies in threads you follow
     account.tsx        Account & sync, transfer code, reply alerts, blocked people
+    journal/           The Journal: article list and reader
     mix.tsx            Choose your topic mix
   components/          UI building blocks, activities/, fx/, mascot
   constants/theme.ts   Colors, spacing, fonts, categories
-  data/lessons/        Lesson catalog: 108 lessons, 12 per topic (types in data/types.ts); data/deeper.ts
+  data/lessons/        Lesson catalog: 138 lessons in 14 topics (types in data/types.ts); data/deeper.ts, data/genres.ts
+  data/clips.ts        Stick-figure keyframes for tutorial videos
+  data/articles.ts     Journal articles
   hooks/               App state, community feed, time
   lib/daily.ts         Daily lesson selection
   lib/backend/         Backend interface + demo (local) and Supabase implementations

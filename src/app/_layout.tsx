@@ -87,6 +87,8 @@ function Navigation() {
         <Stack.Screen name="library" options={{ title: 'LIBRARY', headerBackTitle: 'Back' }} />
         <Stack.Screen name="activity" options={{ title: 'ACTIVITY', headerBackTitle: 'Back' }} />
         <Stack.Screen name="account" options={{ title: 'ACCOUNT & SAFETY', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="journal/index" options={{ title: 'JOURNAL', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="journal/[id]" options={{ title: 'JOURNAL', headerBackTitle: 'Back' }} />
       </Stack>
     </ThemeProvider>
   );

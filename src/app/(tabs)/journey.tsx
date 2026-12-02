@@ -183,6 +183,7 @@ export default function JourneyScreen() {
         {(
           [
             ['/library', 'library-outline', 'Library', `Search every lesson · ${Object.keys(app.bookmarks).length} saved`],
+            ['/journal', 'newspaper-outline', 'Journal', 'Illustrated long reads'],
             ['/notes', 'create-outline', 'Your notes', `${Object.keys(app.notes).length} things you wrote in practice`],
             ['/mine', 'document-text-outline', 'Your posts', 'Your reviews, threads and replies'],
             ['/activity', 'notifications-outline', 'Activity', (n => (n === 1 ? 'Replies in the thread you follow' : `Replies in ${n} threads you follow`))(Object.keys(app.following).length)],

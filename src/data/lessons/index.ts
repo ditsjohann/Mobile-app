@@ -1,6 +1,12 @@
 import { DEEPER } from '../deeper';
+import { GENRE_OF } from '../genres';
 import type { Lesson } from '../types';
 import { CREATIVITY } from './creativity';
+import { CULTURE } from './culture';
+import { MONEY } from './money';
+import { MUSIC } from './music';
+import { NATURE } from './nature';
+import { TECH } from './tech';
 import { CREATIVITY_2 } from './creativity2';
 import { DANCE } from './dance';
 import { DANCE_2 } from './dance2';
@@ -38,6 +44,18 @@ export const LESSONS: Lesson[] = [
   ...LANGUAGE_2,
   ...FOOD,
   ...FOOD_2,
-].map((l) => (l.deeper ? l : { ...l, deeper: DEEPER[l.id] }));
+  ...MUSIC,
+  ...NATURE,
+  ...MONEY,
+  ...TECH,
+  ...CULTURE,
+].map((l) => ({ ...l, deeper: l.deeper ?? DEEPER[l.id], genre: l.genre ?? GENRE_OF[l.id] ?? 'General' }));
+
+/** Genres in each topic, in catalog order. */
+export const GENRES: Record<string, string[]> = LESSONS.reduce<Record<string, string[]>>((acc, l) => {
+  const list = (acc[l.category] ??= []);
+  if (l.genre && !list.includes(l.genre)) list.push(l.genre);
+  return acc;
+}, {});
 
 export const LESSON_BY_ID: Record<string, Lesson> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));

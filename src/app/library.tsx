@@ -10,7 +10,8 @@ import { Screen } from '@/components/screen';
 import { SearchBox } from '@/components/search-box';
 import { Text } from '@/components/text';
 import { Categories, CATEGORY_IDS, INK, Radius, Space, Stroke, type CategoryId } from '@/constants/theme';
-import { LESSONS } from '@/data/lessons';
+import { ARTICLES } from '@/data/articles';
+import { GENRES, LESSONS } from '@/data/lessons';
 import type { Lesson } from '@/data/types';
 import { useApp } from '@/hooks/use-app';
 import { useColors } from '@/hooks/use-colors';
@@ -26,7 +27,13 @@ export default function LibraryScreen() {
   const app = useApp();
   const today = useToday();
   const [q, setQ] = useState('');
-  const [topic, setTopic] = useState<'all' | 'saved' | CategoryId>('all');
+  const [topic, setTopicRaw] = useState<'all' | 'saved' | CategoryId>('all');
+  const [genre, setGenre] = useState('all');
+  const setTopic = (t: typeof topic) => {
+    setTopicRaw(t);
+    setGenre('all');
+  };
+  const genres = topic !== 'all' && topic !== 'saved' ? (GENRES[topic] ?? []) : [];
   const learnedIds = useMemo(() => new Set(Object.values(app.history)), [app.history]);
   const index = useMemo(() => LESSONS.map((l) => ({ l, text: text(l) })), []);
 
@@ -35,6 +42,7 @@ export default function LibraryScreen() {
     .filter(({ l, text: t }) => {
       if (topic === 'saved' && !app.bookmarks[l.id]) return false;
       if (topic !== 'all' && topic !== 'saved' && l.category !== topic) return false;
+      if (genre !== 'all' && l.genre !== genre) return false;
       return !needle || needle.split(/\s+/).every((w) => t.includes(w));
     })
     .map(({ l }) => l)
@@ -48,6 +56,22 @@ export default function LibraryScreen() {
       <Text variant="mono" tone="textSecondary" style={{ marginTop: Space.sm, marginBottom: Space.lg }}>
         {LESSONS.length} lessons · {learnedIds.size} learned · {Object.keys(app.bookmarks).length} saved
       </Text>
+      <Pressable
+        onPress={() => router.push('/journal')}
+        accessibilityRole="link"
+        accessibilityLabel="Open the Journal: illustrated long reads"
+        style={({ pressed }) => [styles.journal, { borderColor: c.line, backgroundColor: c.accent, transform: [{ translateX: pressed ? 2 : 0 }] }]}>
+        <Ionicons name="newspaper-outline" size={20} color={INK} />
+        <View style={{ flex: 1 }}>
+          <Text variant="label" tone="ink">
+            The Journal
+          </Text>
+          <Text variant="caption" tone="ink">
+            {ARTICLES.length} illustrated long reads
+          </Text>
+        </View>
+        <Ionicons name="arrow-forward" size={18} color={INK} />
+      </Pressable>
       <View style={{ gap: Space.md }}>
         <SearchBox value={q} onChange={setQ} placeholder="Search lessons, e.g. “knot” or “breathing”" />
         <Chips
@@ -59,6 +83,13 @@ export default function LibraryScreen() {
             ...CATEGORY_IDS.map((id) => ({ value: id, label: Categories[id].label })),
           ]}
         />
+        {genres.length > 1 && (
+          <Chips
+            value={genre}
+            onChange={setGenre}
+            options={[{ value: 'all', label: `All ${Categories[topic as CategoryId].label}` }, ...genres.map((g) => ({ value: g, label: g }))]}
+          />
+        )}
         <Text variant="mono" tone="textMuted">
           {list.length} {list.length === 1 ? 'lesson' : 'lessons'}
         </Text>
@@ -86,7 +117,7 @@ export default function LibraryScreen() {
                     {l.hook}
                   </Text>
                   <Text variant="mono" tone="textMuted">
-                    {cat.label} · {l.minutes} min{learnedIds.has(l.id) ? ' · learned' : ''}
+                    {cat.label} · {l.genre} · {l.minutes} min{learnedIds.has(l.id) ? ' · learned' : ''}
                   </Text>
                 </View>
                 {app.bookmarks[l.id] && <Ionicons name="bookmark" size={16} color={c.text} />}
@@ -100,6 +131,7 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  journal: { flexDirection: 'row', alignItems: 'center', gap: Space.md, borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.md, marginBottom: Space.lg },
   item: { flexDirection: 'row', gap: Space.md, alignItems: 'center', borderWidth: Stroke.line, borderRadius: Radius.md, padding: Space.md },
   icon: { width: 34, height: 34, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
 });

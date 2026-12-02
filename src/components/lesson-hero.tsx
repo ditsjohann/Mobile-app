@@ -38,7 +38,7 @@ export function LessonHero({
     <View style={[styles.card, { backgroundColor: cat.tint, borderColor: c.line }]}>
       <Perforation color={c.background} />
       <View style={styles.top}>
-        <Text style={styles.mono}>№{spark} · {cat.label}</Text>
+        <Text style={styles.mono}>№{spark} · {cat.label}{lesson.genre ? ` · ${lesson.genre}` : ''}</Text>
         <View style={styles.iconBox}>
           <Ionicons name={cat.icon} size={18} color={INK} />
         </View>

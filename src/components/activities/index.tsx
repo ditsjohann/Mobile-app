@@ -1,5 +1,6 @@
 import type { Activity } from '@/data/types';
 import { BeatsActivity } from './beats';
+import { EstimateActivity } from './estimate';
 import { InputActivity } from './input';
 import { MatchActivity } from './match';
 import { OrderActivity } from './order';
@@ -39,5 +40,7 @@ export function ActivityView({
       return <InputActivity {...activity} color={color} />;
     case 'recall':
       return <RecallActivity {...activity} color={color} />;
+    case 'estimate':
+      return <EstimateActivity {...activity} color={color} />;
   }
 }

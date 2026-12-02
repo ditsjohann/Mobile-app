@@ -9,10 +9,14 @@ import type { Lesson } from '@/data/types';
 import { useColors } from '@/hooks/use-colors';
 import { SOURCES } from '@/data/sources';
 import { ActivityView } from './activities';
+import { articleForLesson } from '@/data/articles';
+import { router } from 'expo-router';
+import { ExampleGallery } from './examples';
 import { LessonFigure } from './figures';
 import { Chapter } from './chapter';
 import { Quiz } from './quiz';
 import { Text } from './text';
+import { TutorialVideo } from './video/tutorial-video';
 
 export const CHAPTERS = ['Story', 'Lesson', 'Example', 'Practice', 'Quiz', 'Challenge'];
 /** Quick mode: about two minutes. */
@@ -53,6 +57,7 @@ export function LessonChapters({
         <Text variant="mono" tone="textSecondary">
           Quick mode · about 2 minutes · switch to Full lesson for the story, example and practice
         </Text>
+        <TutorialVideo key={`qv-${lesson.id}`} lesson={lesson} />
         <Text variant="body" style={[styles.reading, styles.lead]}>
           {lesson.lesson[0]}
         </Text>
@@ -82,6 +87,7 @@ export function LessonChapters({
       </Chapter>
 
       <Chapter n={2} title="The lesson" color={color} onLayoutY={(y) => onChapterY?.(1, y)}>
+        <TutorialVideo key={`v-${lesson.id}`} lesson={lesson} />
         {lesson.lesson.map((p, i) => (
           <Text key={i} variant="body" style={[styles.reading, i === 0 && styles.lead]}>
             {p}
@@ -101,6 +107,8 @@ export function LessonChapters({
             {lesson.example.body}
           </Text>
         </View>
+        <ExampleGallery key={`ex-${lesson.id}`} lessonId={lesson.id} color={color} />
+        <JournalLink lessonId={lesson.id} color={color} />
         <View style={[styles.sticky, { backgroundColor: c.accent, borderColor: c.line }]}>
           <View style={styles.stickyHead}>
             <Ionicons name="bulb" size={16} color={INK} />
@@ -150,6 +158,31 @@ export function LessonChapters({
         )}
       </Chapter>
     </View>
+  );
+}
+
+/** “From the Journal”: a longer illustrated article about this lesson, if there is one. */
+function JournalLink({ lessonId, color }: { lessonId: string; color: string }) {
+  const c = useColors();
+  const article = articleForLesson(lessonId);
+  if (!article) return null;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/journal/[id]', params: { id: article.id } })}
+      accessibilityRole="link"
+      accessibilityLabel={`From the Journal: ${article.title}, ${article.minutes} minute read`}
+      style={({ pressed }) => [styles.journal, { borderColor: c.line, backgroundColor: c.surface, transform: [{ translateX: pressed ? 2 : 0 }] }]}>
+      <View style={[styles.deeperIcon, { backgroundColor: color, borderColor: c.line }]}>
+        <Ionicons name="newspaper-outline" size={15} color={INK} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="overline" tone="textSecondary">
+          From the Journal · {article.minutes} min read
+        </Text>
+        <Text variant="label">{article.title}</Text>
+      </View>
+      <Ionicons name="arrow-forward" size={18} color={c.text} />
+    </Pressable>
   );
 }
 
@@ -265,6 +298,7 @@ const styles = StyleSheet.create({
   check: { width: 26, height: 26, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   stepNum: { fontFamily: Fonts.monoBold, fontSize: 12 },
   challenge: { fontFamily: Fonts.display, fontSize: 34, lineHeight: 35, textTransform: 'uppercase' },
+  journal: { flexDirection: 'row', alignItems: 'center', gap: Space.md, borderWidth: Stroke.bold, borderRadius: Radius.md, padding: Space.md },
   deeper: { borderWidth: Stroke.line, borderRadius: Radius.md, padding: Space.md, marginTop: Space.sm },
   deeperHead: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   deeperIcon: { width: 30, height: 30, borderWidth: Stroke.line, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
